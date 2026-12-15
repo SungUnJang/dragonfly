@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "users": {
+      ".read": "auth != null && auth.token.email == 'u61646d696e@dragonfly.game'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')",
+        ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')"
+      }
+    },
+    "leader": {
+      ".read": "auth != null",
+      "story": {
+        ".indexOn": ["v"],
+        "$uid": { ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')" }
+      },
+      "pvp": {
+        ".indexOn": ["r"],
+        "$uid": { ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')" }
+      }
+    },
+    "rooms": {
+      ".read": "auth != null",
+      ".indexOn": ["st"],
+      "$rid": { ".write": "auth != null" }
+    }
+  }
+}
