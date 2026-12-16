@@ -1,5 +1,5 @@
 // 드래곤플라이 — 화면과 흐름
-import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, STAGES, ROUNDS, UNLOCK, UI, dragonStats, tierStart, gOf, gLabel, recTier } from './data.js';
+import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, STAGES, ROUNDS, UNLOCK, PTS_MUL, UI, dragonStats, tierStart, gOf, gLabel, recTier } from './data.js';
 import { createBackend, isAdminNick } from './backend.js';
 import { Versus, SFX, drawDragon, sprite } from './engine.js';
 import { Story, BUFFS } from './story.js';
@@ -204,6 +204,7 @@ async function storyEnd(s, stage, start, id, r, used) {
   if (s._ended) return; s._ended = true;
   const old = (me.story.p || {})[stage] || 0, done = Math.max(0, r.cleared - (start - 1)), rec = Math.max(0, r.cleared - old);
   let pts = Math.floor(r.score / 10) + done * (20 + stage * 15) + rec * 60 * stage + (r.done ? 1500 * stage : 0);
+  const bonus = PTS_MUL[stage - 1] || 1; pts = Math.floor(pts * bonus);
   if (used && used.clover) pts *= 2;
   const patch = { points: me.points + pts, 'story/best': Math.max(me.story.best || 0, r.score) };
   if (r.cleared > old) patch['story/p/' + stage] = r.cleared;
@@ -216,7 +217,7 @@ async function storyEnd(s, stage, start, id, r, used) {
   btns.push(['다시 도전', () => { stageSelect(); roundModal(stage - 1); }], ['스테이지 선택', stageSelect, 'ghost']);
   resultPanel(s, { title: r.done ? '스테이지 정복!' : r.quit ? '도전 종료' : '추락…', cls: r.done ? 'win' : 'lose',
     lines: [`${STAGES[stage - 1].n} · <b>${r.cleared >= start ? `${stage}-${r.cleared}` : '첫 라운드'}</b>까지 격파${rec ? ' <small>최고 기록 갱신!</small>' : ''}`,
-      `점수 <b>${fmt(r.score)}</b>`, `보상 <b class="gold">+${fmt(pts)}P</b>${used && used.clover ? ' <small>클로버 2배</small>' : ''}`,
+      `점수 <b>${fmt(r.score)}</b>`, `보상 <b class="gold">+${fmt(pts)}P</b>${bonus > 1 ? ` <small>${stage}스테이지 보너스 ×${bonus}</small>` : ''}`,
       opened ? `<b class="gold">${stage + 1}스테이지 ${esc(STAGES[stage].n)}가 열렸어요!</b>` : (stage < 6 && old < UNLOCK && !opened ? `<small>${stage}-${UNLOCK}까지 깨면 다음 스테이지가 열려요</small>` : '')].filter(Boolean), buttons: btns });
 }
 function roundModalAfter(stage) { stageSelect(); roundModal(stage); }

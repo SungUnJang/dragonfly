@@ -234,7 +234,7 @@ export class Story extends Base {
   }
   // 버프 고르기: 아이템을 먹거나 중간 보스를 잡으면 멈추고 고름
   offerChoice(reward) {
-    const keys = UP.filter(k => this.bf[k] < BUFFS[k].max); if (reward && this.pl.hp < this.pl.mhp) keys.push('heal');
+    const keys = UP.filter(k => this.bf[k] < BUFFS[k].max);
     if (!keys.length) { this.score += 500; return; }
     this.paused = true; this.choosing = true;
     this.o.onChoice(keys.map(k => ({ k, ...BUFFS[k], lv: this.bf[k] || 0 })), k => { this.applyBuff(k); this.paused = false; this.choosing = false; }, reward ? '보스 보상! 능력을 골라요' : '강화 오브! 능력을 골라요');
@@ -387,8 +387,9 @@ export class Story extends Base {
     this.fx.part(e.x, e.y, this.P.acc, big ? 50 : 14, big ? 7 : 3.5, big ? 50 : 26, big ? 6 : 3.2); this.fx.ring(e.x, e.y, this.P.eb, e.r * 2.2, 20); this.fx.glow(e.x, e.y, this.P.eb, e.r * 2, 12); SFX.boom(big);
     if (e.type === 'splitter') for (let i = -1; i <= 1; i++) this.addE('mini', e.x + i * 18, e.y, { vy: 2.8 + Math.abs(i) * .3 });
     if (e.boss) { this.boss = null; this.shake = 26; this.flash = 14; this.eb = []; this.hz = []; for (let i = 0; i < 10; i++) this.drop(e.x + rnd(-80, 80), e.y + rnd(-50, 50), 'gem'); this.drop(e.x, e.y, 'heart'); this.later(60, () => this.roundClear()); return; }
-    const r = Math.random(), rate = e.type === 'tank' ? .3 : e.type === 'mini' ? .005 : .035;
-    if (r < rate) this.drop(e.x, e.y, 'orb'); else if (r < rate + .025) this.drop(e.x, e.y, 'heart'); else if (r < .34) this.drop(e.x, e.y, 'gem');
+    // 강화 오브: 일반 적 2.8%, 단단한 적(tank) 24%, 분열된 꼬마 0.4% · 체력 회복은 보스를 잡을 때만
+    const r = Math.random(), rate = e.type === 'tank' ? .24 : e.type === 'mini' ? .004 : .028;
+    if (r < rate) this.drop(e.x, e.y, 'orb'); else if (r < .34) this.drop(e.x, e.y, 'gem');
   }
   drop(x, y, k) { this.items.push({ x, y, k, vy: -1.5, t: 0 }); }
   chain(from, n, dmg) { let cur = from; const hit = new Set([from]); for (let i = 0; i < n; i++) { let b = null, bd = 160 * 160; for (const e of this.E) { if (e.dead || hit.has(e)) continue; const d = d2(cur, e); if (d < bd) { bd = d; b = e; } } if (!b) break; this.fx.bolt(cur.x, cur.y, b.x, b.y, '#dfe6ff', 8); this.hitE(b, dmg * .8); hit.add(b); cur = b; } }
