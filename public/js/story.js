@@ -395,7 +395,7 @@ export class Story extends Base {
   chain(from, n, dmg) { let cur = from; const hit = new Set([from]); for (let i = 0; i < n; i++) { let b = null, bd = 160 * 160; for (const e of this.E) { if (e.dead || hit.has(e)) continue; const d = d2(cur, e); if (d < bd) { bd = d; b = e; } } if (!b) break; this.fx.bolt(cur.x, cur.y, b.x, b.y, '#dfe6ff', 8); this.hitE(b, dmg * .8); hit.add(b); cur = b; } }
   hurtMe() {
     const P = this.pl; if (P.inv > 0 || this.state === 'end') return;
-    P.hp--; P.inv = 110; this.shake = 14; this.flash = 6; this.fx.part(P.x, P.y, this.D.c1, 20, 4, 30, 3.5); SFX.hurt(); this.eb = this.eb.filter(b => d2(b, P) > 120 * 120);
+    P.hp--; P.inv = 110; this.shake = 14; if (this.bf.multi > 0) { this.bf.multi--; this.pop = { t: `탄수 Lv.${this.bf.multi + 1} → ${this.bf.multi}`, c: '#f5b82e', l: 60 }; } this.flash = 6; this.fx.part(P.x, P.y, this.D.c1, 20, 4, 30, 3.5); SFX.hurt(); this.eb = this.eb.filter(b => d2(b, P) > 120 * 120);
     if (P.hp <= 0) { this.state = 'end'; this.fx.part(P.x, P.y, this.D.c1, 60, 6, 60, 5); SFX.boom(true); setTimeout(() => this.o.onEnd({ cleared: this.cleared, score: this.score, done: false }), 1500); }
   }
   // 한 발 기본 + 버프(탄수·여러 갈래·피해·속도). 큰 용일수록 탄이 크고 넓게 퍼져요.
