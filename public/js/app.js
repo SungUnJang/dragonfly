@@ -88,16 +88,6 @@ function menu() {
   const names = ['스토리 모드', '대전모드', '명예의 전당', '상점', '드래곤 도감', '끝내기'];
   UI.menu.btn.forEach((r, i) => hs(p, r, names[i], acts[i]));
   if (admin) { const a = el('button', 'adminbtn', '관리자'); a.onclick = adminPage; p.append(a); }
-  // 도감에서 고른 드래곤이 하늘을 작게 날아다녀요
-  const fc = place(p, [0, 330, UI.menu.w, 890], el('canvas', 'flyer')); fc.width = 470; fc.height = 280; fc.setAttribute('aria-hidden', 'true');
-  const cx = fc.getContext('2d'), id = owned(me.sel) ? me.sel : 0, D = DRAGONS[id], fw = D.tier >= 4 ? 84 : 50; let run = true, t0 = performance.now(), px = 235, py = 140, ang = 0;
-  const loop = now => { if (!run) return; const t = (now - t0) / 1000;
-    const nx = 235 + Math.sin(t * .35) * 170 + Math.sin(t * .9) * 20, ny = 140 + Math.sin(t * .7) * 80;
-    const a = Math.atan2(ny - py, nx - px) + Math.PI / 2; if (Math.hypot(nx - px, ny - py) > .05) ang += (Math.atan2(Math.sin(a - ang), Math.cos(a - ang))) * .08; px = nx; py = ny;
-    cx.clearRect(0, 0, 470, 280); cx.fillStyle = 'rgba(30,60,110,.18)'; cx.beginPath(); cx.ellipse(px + 10, py + 26, fw * .3, fw * .1, 0, 0, Math.PI * 2); cx.fill();
-    drawDragon(cx, id, px, py, fw, now - t0, ang); requestAnimationFrame(loop); };
-  loadImg(id).then(() => requestAnimationFrame(loop));
-  s._cleanup = () => { run = false; };
   show(s);
 }
 
@@ -118,14 +108,14 @@ function stageSelect() {
   show(s);
 }
 function roundModal(i) {
-  const st = STAGES[i], b = bestR(i), S = i + 1, d = DRAGONS[owned(me.sel) ? me.sel : 0];
+  const st = STAGES[i], b = bestR(i), S = i + 1;
   const inner = el('div', 'roundm', `<div class="rhead" role="img" aria-label="${S}스테이지 ${esc(st.n)}" style="background-image:url(assets/ui/ban${i}.webp)"></div>
     <p class="rbest">이전 최고 기록 <b>${b ? `${S}-${b}` : '없음'}</b></p>
     <div class="rstart"><button class="btn ghost" data-a="no">취소</button><button class="btn big" data-a="go">도전 시작</button></div>`);
   const m = modal(inner, 'statwrap');
   m.onclick = async e => {
     const a = e.target.closest('[data-a]'); if (e.target === m || (a && a.dataset.a === 'no')) return m.remove(); if (!a) return;
-    m.remove(); startStory(S, d.id, {});
+    m.remove(); dragonSelect('story', { stage: S });
   };
 }
 function welcome() {
@@ -146,14 +136,9 @@ function dragonSelect(mode, stage) {
     info.innerHTML = (mode === 'story' && d.tier < need ? `<p class="warn">${stage.stage}-15까지 가려면 ${TIERS[need].n} 등급 이상을 추천해요.</p>` : '') + `<h3>${esc(dname(d.id))} ${tierTag(d.tier)}</h3><p>공격 <em>${esc(d.an)}</em> · 필살기 <em>${esc(d.sn)}</em></p><p class="nums">공격력 ${fmt(st.atk)} · 공격 속도 ${st.rate}/초 · 이동 ${d.spd} · 체력 ${d.hp}</p>`;
   };
   grid.onclick = e => { const b = e.target.closest('.dcard'); if (b) { sel = +b.dataset.i; draw(); } };
-  if (mode === 'story') {
-    const have = ITEMS.filter(it => (me.items[it.k] || 0) > 0);
-    items.innerHTML = have.length ? '<h4>아이템 사용</h4>' + have.map(it => `<label class="ichk"><input type="checkbox" data-k="${it.k}"><i style="--ic:${it.c}"></i>${esc(it.n)} <small>${esc(it.d)} · ${me.items[it.k]}개</small></label>`).join('') : '<p class="muted">상점 아이템 탭에서 아이템을 사면 여기서 쓸 수 있어요.</p>';
-    items.onchange = e => { const k = e.target.dataset.k; if (k) use[k] = e.target.checked; };
-  }
   go.onclick = async () => {
     await save({ sel });
-    if (mode === 'story') { const patch = {}; for (const k in use) if (use[k]) patch['items/' + k] = Math.max(0, (me.items[k] || 0) - 1); if (Object.keys(patch).length) await save(patch); startStory(stage.stage, stage.start, sel, use); }
+    if (mode === 'story') startStory(stage.stage, sel, {});
     else lobby();
   };
   draw(); body.append(grid, info, items, go); show(s);
