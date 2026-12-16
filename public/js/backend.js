@@ -17,7 +17,8 @@ function applyPatch(obj, patch) {
   }
 }
 export function newProfile(name, nick, giftId) {
-  return { name, nick, points: 1000, dragons: { [giftId]: Date.now() }, sel: giftId, story: { clr: 0, best: 0 }, pvp: { r: 1000, w: 0, l: 0 }, items: {}, created: Date.now() };
+  const dragons = {}; for (let i = 0; i < 8; i++) dragons[i] = Date.now();
+  return { name, nick, points: 1000, dragons, sel: giftId, story: { p: {}, best: 0 }, pvp: { r: 1000, w: 0, l: 0 }, items: {}, created: Date.now() };
 }
 const errKo = e => {
   const c = (e && e.code) || '';

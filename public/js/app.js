@@ -1,7 +1,8 @@
 // 드래곤플라이 — 화면과 흐름
-import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, CHAPTERS, BOSSES, STAGES, UI, dragonStats, tierStart } from './data.js';
+import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, STAGES, ROUNDS, UNLOCK, UI, dragonStats, tierStart, gOf, gLabel, recTier } from './data.js';
 import { createBackend, isAdminNick } from './backend.js';
-import { Story, Versus, SFX, drawDragon, sprite } from './engine.js';
+import { Versus, SFX, drawDragon, sprite } from './engine.js';
+import { Story, BUFFS } from './story.js';
 
 const $ = (s, e = document) => e.querySelector(s);
 const box = $('#box');
@@ -45,7 +46,8 @@ function custom(title, back, cls = 'forest') {
   const body = el('div', 'cbody'); s.append(head, body); return { s, body, head };
 }
 const refreshPts = () => { for (const p of box.querySelectorAll('.pts')) p.textContent = fmt(me.points) + 'P'; };
-function normalize(p) { p.points = p.points || 0; p.dragons = p.dragons || {}; p.story = Object.assign({ clr: 0, best: 0 }, p.story); p.pvp = Object.assign({ r: 1000, w: 0, l: 0 }, p.pvp); p.items = p.items || {}; p.names = p.names || {}; if (!isAdminNick(p.nick) && !p.dragons[p.sel]) p.sel = +Object.keys(p.dragons)[0] || 0; if (p.sel == null) p.sel = 0; return p; }
+function fixUp() { if (me && me._fix) { delete me._fix; save({ dragons: me.dragons }); } }
+function normalize(p) { p.points = p.points || 0; p.dragons = p.dragons || {}; p.story = { p: Object.assign({}, p.story && p.story.p), best: (p.story && p.story.p && p.story.best) || 0 }; for (let i = 0; i < 8; i++) if (!p.dragons[i]) { p.dragons[i] = Date.now(); p._fix = 1; } p.pvp = Object.assign({ r: 1000, w: 0, l: 0 }, p.pvp); p.items = p.items || {}; p.names = p.names || {}; if (!isAdminNick(p.nick) && !p.dragons[p.sel]) p.sel = +Object.keys(p.dragons)[0] || 0; if (p.sel == null) p.sel = 0; return p; }
 
 /* ---------- 로그인 · 회원가입 ---------- */
 function login() {
@@ -54,7 +56,7 @@ function login() {
   eye(p, UI.login.inp[1], pw);
   const go = async () => {
     if (!n.value.trim() || !pw.value) return toast('닉네임과 비밀번호를 입력해 주세요.');
-    try { busy(true); me = normalize(await B.login(n.value.trim(), pw.value)); admin = isAdminNick(me.nick); menu(); } catch (e) { toast(e.message); } finally { busy(false); }
+    try { busy(true); me = normalize(await B.login(n.value.trim(), pw.value)); admin = isAdminNick(me.nick); fixUp(); menu(); } catch (e) { toast(e.message); } finally { busy(false); }
   };
   hs(p, UI.login.go, '로그인', go); hs(p, UI.login.alt, '회원가입', signup);
   pw.onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -72,8 +74,7 @@ function signup() {
     if (nick.length < 2 || nick.length > 10) return toast('닉네임은 2~10자로 정해 주세요.');
     if (/[\s/.#$\[\]]/.test(nick)) return toast('닉네임에 띄어쓰기나 / . # $ [ ] 는 쓸 수 없어요.');
     if (pw.value.length < 6) return toast('비밀번호는 6자 이상이어야 해요.');
-    const gift = Math.floor(Math.random() * 8);
-    try { busy(true); me = normalize(await B.signup(name, nick, pw.value, gift)); admin = isAdminNick(me.nick); menu(); hatch(0, gift, true, 0, '가입 선물!'); } catch (e) { toast(e.message); } finally { busy(false); }
+    try { busy(true); me = normalize(await B.signup(name, nick, pw.value, 0)); admin = isAdminNick(me.nick); menu(); welcome(); } catch (e) { toast(e.message); } finally { busy(false); }
   });
   hs(p, UI.signup.alt, '로그인으로 돌아가기', login);
   show(s); nm.focus();
@@ -91,32 +92,48 @@ function menu() {
 }
 
 /* ---------- 스토리: 스테이지 선택 ---------- */
+const bestR = i => admin ? ROUNDS : ((me.story.p || {})[i + 1] || 0);
+const unlocked = i => admin || i === 0 || bestR(i - 1) >= UNLOCK;
 function stageSelect() {
-  const { s, body } = custom('스토리 모드', menu, 'meadow');
-  const clr = admin ? STAGES : me.story.clr; let selS = Math.min(STAGES, clr + 1);
-  const info = el('div', 'stinfo'), go = el('button', 'btn big', '드래곤 고르기');
-  const map = el('div', 'stmap');
-  const draw = () => {
-    map.innerHTML = CHAPTERS.map((cn, ch) => `<div class="chap c${ch}"><h3>${ch + 1}장 · ${cn}</h3><div class="nodes">${[1, 2, 3, 4, 5].map(i => { const st = ch * 5 + i, lock = st > clr + 1; return `<button class="node ${st <= me.story.clr ? 'done' : ''} ${st === selS ? 'sel' : ''} ${i === 5 ? 'boss' : ''}" data-s="${st}" ${lock ? 'disabled' : ''} aria-label="스테이지 ${st}">${lock ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>' : st}${i === 5 ? '<small>보스</small>' : ''}</button>`; }).join('')}</div></div>`).join('');
-    const ch = Math.floor((selS - 1) / 5), rec = TIERS[Math.min(4, ch)];
-    info.innerHTML = `<b>스테이지 ${selS}</b> · ${CHAPTERS[ch]}${selS % 5 === 0 ? ` · 보스 <em>${BOSSES[ch]}</em>` : ''}<br><span>추천 등급 ${tierTag(Math.min(4, ch))} 이상 · 최고 기록 ${fmt(me.story.best)}점</span>`;
-  };
-  map.onclick = e => { const b = e.target.closest('.node'); if (!b || b.disabled) return; selS = +b.dataset.s; draw(); };
-  go.onclick = () => dragonSelect('story', selS);
-  draw(); body.append(map, info, go); show(s);
-  const n = map.querySelector('.node.sel'); n && n.scrollIntoView({ block: 'center' });
+  const U = UI.stages, s = scr('picscr'), p = pic(U.img, U.w, U.h); s.append(p);
+  hs(p, U.back, '뒤로', menu);
+  U.ban.forEach((r, i) => {
+    const st = STAGES[i], b = bestR(i);
+    if (!unlocked(i)) {
+      const [x0, y0, x1, y1] = r, cw = x1 - x0, ch = y1 - y0, lk = place(p, r, el('div', 'locked ban', `<div class="lk"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>${i}-${UNLOCK} 라운드까지 깨면 열려요</span></div>`));
+      lk.style.backgroundImage = `url(assets/ui/${U.img}.webp)`; lk.style.backgroundSize = `${U.w / cw * 100}% ${U.h / ch * 100}%`; lk.style.backgroundPosition = `${x0 / (U.w - cw) * 100}% ${y0 / (U.h - ch) * 100}%`;
+    } else place(p, [r[2] - 250, r[1] + 22, r[2] - 26, r[1] + 70], el('div', 'banbadge' + (b >= ROUNDS ? ' done' : ''), b >= ROUNDS ? '정복 완료' : b ? `최고 ${i + 1}-${b}` : '도전 전'));
+    hs(p, r, `${i + 1}스테이지 ${st.n}`, () => unlocked(i) ? roundModal(i) : toast(`${i}스테이지 ${STAGES[i - 1].n}를 ${UNLOCK}라운드까지 깨야 열려요.`));
+  });
+  show(s);
+}
+function roundModal(i) {
+  const st = STAGES[i], b = bestR(i), S = i + 1;
+  const tr = [[1, 15], [16, 20]].map(([a, z]) => `${S}-${a}~${S}-${z} ${tierTag(recTier(S, a))}`).join(' · ');
+  const inner = el('div', 'roundm', `<button class="x" aria-label="닫기">×</button><div class="rhead" role="img" aria-label="${S}스테이지 ${esc(st.n)}" style="background-image:url(assets/ui/ban${i}.webp)"><small>${esc(st.lv)} 난이도</small></div>
+    <p class="rdesc">${esc(st.d)}</p>
+    <h4>라운드 진행도</h4><div class="rgrid">${Array.from({ length: ROUNDS }, (_, k) => { const r = k + 1, cls = r === 20 ? 'fin' : r % 5 === 0 ? 'mid' : ''; return `<span class="rc ${cls} ${r <= b ? 'ok' : ''}">${r === 20 ? '최종' : r % 5 === 0 ? '보스' : r}</span>`; }).join('')}</div>
+    <p class="rinfo">5·10·15라운드 중간 보스 <em>${esc(st.mid)}</em>, 20라운드 최종 보스 <em>${esc(st.boss)}</em><br>추천 등급: ${tr}<br>최고 기록 <b>${b ? `${S}-${b}` : '없음'}</b>${i < 5 ? ` · ${S}-${UNLOCK}까지 깨면 다음 스테이지가 열려요` : ''}</p>
+    <p class="rinfo">들어가면 <b>${S}-1부터 ${S}-20까지</b> 쉬지 않고 이어서 진행해요. 라운드가 오를수록 점점 어려워져요.</p><div class="rstart"><button class="btn big" data-r="1">도전 시작</button></div>`);
+  const m = modal(inner, 'statwrap');
+  m.onclick = e => { if (e.target === m || e.target.closest('.x')) return m.remove(); const r = e.target.closest('[data-r]'); if (r) { m.remove(); dragonSelect('story', { stage: S, start: +r.dataset.r }); } };
+}
+function welcome() {
+  const inner = el('div', 'confirm welcome', `<h3>환영해요, ${esc(me.nick)}님!</h3><p>응애 드래곤 8마리를 모두 드렸어요.</p><div class="wgrid">${DRAGONS.filter(d => d.tier === 0).map(d => `<img src="${portrait(d.id)}" alt="${esc(d.name)}">`).join('')}</div><div class="rbtns"><button class="btn" data-a="ok">시작하기</button></div>`);
+  const m = modal(inner); m.onclick = e => { if (e.target.dataset.a || e.target === m) m.remove(); };
 }
 
 /* ---------- 드래곤 고르기 ---------- */
 function dragonSelect(mode, stage) {
-  const { s, body } = custom(mode === 'story' ? `스테이지 ${stage} · 드래곤 고르기` : '대전 드래곤 고르기', mode === 'story' ? stageSelect : lobby);
+  const { s, body } = custom(mode === 'story' ? `${stage.stage}스테이지 ${STAGES[stage.stage - 1].n} · 드래곤 고르기` : '대전 드래곤 고르기', mode === 'story' ? stageSelect : lobby);
   let sel = owned(me.sel) ? me.sel : ownedList()[0].id; const use = {};
   const grid = el('div', 'dgrid'), info = el('div', 'dinfo'), items = el('div', 'iuse'), go = el('button', 'btn big', mode === 'story' ? '출격!' : '이 드래곤으로 대전');
   grid.innerHTML = ownedList().map(d => `<button class="dcard" data-i="${d.id}" style="--tc:${TIERS[d.tier].c}"><img src="${portrait(d.id)}" alt="" loading="lazy"><span>${esc(dname(d.id))}</span>${tierTag(d.tier)}</button>`).join('');
   const draw = () => {
     for (const b of grid.children) b.classList.toggle('on', +b.dataset.i === sel);
     const d = DRAGONS[sel], st = dragonStats(d);
-    info.innerHTML = `<h3>${esc(dname(d.id))} ${tierTag(d.tier)}</h3><p>공격 <em>${esc(d.an)}</em> · 필살기 <em>${esc(d.sn)}</em></p><p class="nums">공격력 ${fmt(st.atk)} · 공격 속도 ${st.rate}/초 · 이동 ${d.spd} · 체력 ${d.hp}</p>`;
+    const need = mode === 'story' ? recTier(stage.stage, 15) : 0;
+    info.innerHTML = (mode === 'story' && d.tier < need ? `<p class="warn">${stage.stage}-15까지 가려면 ${TIERS[need].n} 등급 이상을 추천해요.</p>` : '') + `<h3>${esc(dname(d.id))} ${tierTag(d.tier)}</h3><p>공격 <em>${esc(d.an)}</em> · 필살기 <em>${esc(d.sn)}</em></p><p class="nums">공격력 ${fmt(st.atk)} · 공격 속도 ${st.rate}/초 · 이동 ${d.spd} · 체력 ${d.hp}</p>`;
   };
   grid.onclick = e => { const b = e.target.closest('.dcard'); if (b) { sel = +b.dataset.i; draw(); } };
   if (mode === 'story') {
@@ -126,7 +143,7 @@ function dragonSelect(mode, stage) {
   }
   go.onclick = async () => {
     await save({ sel });
-    if (mode === 'story') { const patch = {}; for (const k in use) if (use[k]) patch['items/' + k] = Math.max(0, (me.items[k] || 0) - 1); if (Object.keys(patch).length) await save(patch); startStory(stage, sel, use); }
+    if (mode === 'story') { const patch = {}; for (const k in use) if (use[k]) patch['items/' + k] = Math.max(0, (me.items[k] || 0) - 1); if (Object.keys(patch).length) await save(patch); startStory(stage.stage, stage.start, sel, use); }
     else lobby();
   };
   draw(); body.append(grid, info, items, go); show(s);
@@ -146,42 +163,52 @@ function resultPanel(s, { title, cls, lines, buttons }) {
 }
 
 /* ---------- 스토리 플레이 ---------- */
-async function startStory(stage, id, used) {
+async function startStory(stage, start, id, used) {
   const { s, cv, cutin } = gameScreen();
   const pb = el('button', 'gbtn pause', '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>'); pb.setAttribute('aria-label', '일시정지');
   const sb = el('button', 'gbtn spx', '필살기<small>X</small>');
   s.append(pb, sb); show(s); busy(true); await loadImg(id); busy(false); SFX.unlock();
-  const g = new Story(cv, { dragon: id, stage, items: used, cutin, dname: dname(id),
+  const g = new Story(cv, { dragon: id, stage, start, items: used, cutin, dname: dname(id),
     onHud: h => sb.classList.toggle('rdy', h.ready),
     onPause: () => pause(true),
-    onEnd: r => storyEnd(g, s, stage, id, r, used) });
+    onChoice: (cards, pick) => {
+      const m = el('div', 'result on choice', `<h2>버프를 하나 고르세요</h2><div class="cards">${cards.map(c => `<button class="bcard" data-k="${c.k}" style="--bc:${c.c}"><i>${esc(c.ic)}</i><b>${esc(c.n)}</b><small>${esc(c.d)}</small>${c.k === 'heal' || c.k === 'maxhp' ? '' : `<em>Lv.${c.lv} → ${c.lv + 1}</em>`}</button>`).join('')}</div>`);
+      m.onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; m.remove(); pick(b.dataset.k); }; s.append(m);
+    },
+    onEnd: r => storyEnd(s, stage, start, id, r, used) });
   s._game = g; s._cleanup = () => g.stop(); g.start();
   sb.onclick = () => g.special();
   const pause = on => {
-    if (g.state !== 'play') return; g.paused = on; let m = s.querySelector('.pausem'); if (m) m.remove(); if (!on) return;
-    m = el('div', 'result on pausem', `<h2>일시정지</h2><div class="rbtns"></div>`);
+    if (g.state === 'end' || g.state === 'choice') return; g.paused = on; let m = s.querySelector('.pausem'); if (m) m.remove(); if (!on) return;
+    m = el('div', 'result on pausem', `<h2>일시정지</h2><p>${stage}-${Math.max(1, g.round)} 라운드</p><div class="rbtns"></div>`);
     const add = (t, f, c) => { const b = el('button', 'btn ' + (c || ''), t); b.onclick = f; m.querySelector('.rbtns').append(b); };
     add('계속하기', () => pause(false), 'big'); add(SFX.on ? '소리 끄기' : '소리 켜기', e => { SFX.on = !SFX.on; try { localStorage.setItem('df-mute', SFX.on ? '0' : '1'); } catch (x) {} e.target.textContent = SFX.on ? '소리 끄기' : '소리 켜기'; });
-    add('포기하기', () => stageSelect(), 'ghost'); s.append(m);
+    add('포기하고 기록 저장', () => { m.remove(); g.state = 'end'; g.paused = false; storyEnd(s, stage, start, id, { cleared: g.cleared, score: g.score, done: false, quit: true }, used); }, 'ghost'); s.append(m);
   };
   pb.onclick = () => pause(true);
   const vis = () => { if (document.hidden) pause(true); }; document.addEventListener('visibilitychange', vis);
   const old = s._cleanup; s._cleanup = () => { old(); document.removeEventListener('visibilitychange', vis); };
 }
-async function storyEnd(g, s, stage, id, r, used) {
-  const first = r.clear && stage > me.story.clr;
-  let pts = r.clear ? 200 + stage * 120 + Math.floor(r.score / 10) + (first ? stage * 200 : 0) : Math.floor(r.score / 20);
+async function storyEnd(s, stage, start, id, r, used) {
+  if (s._ended) return; s._ended = true;
+  const old = (me.story.p || {})[stage] || 0, done = Math.max(0, r.cleared - (start - 1)), rec = Math.max(0, r.cleared - old);
+  let pts = Math.floor(r.score / 10) + done * (20 + stage * 15) + rec * 60 * stage + (r.done ? 1500 * stage : 0);
   if (used && used.clover) pts *= 2;
-  const patch = { points: me.points + pts, 'story/best': Math.max(me.story.best, r.score) };
-  if (first) patch['story/clr'] = stage;
+  const patch = { points: me.points + pts, 'story/best': Math.max(me.story.best || 0, r.score) };
+  if (r.cleared > old) patch['story/p/' + stage] = r.cleared;
   await save(patch);
-  if (me.story.clr > 0) { try { await B.setLeader('story', { nick: me.nick, stage: me.story.clr, score: me.story.best, v: me.story.clr * 1e7 + Math.min(me.story.best, 9999999) }); } catch (e) {} }
+  const P = me.story.p || {}; let maxG = 0; for (const k in P) if (P[k] > 0) maxG = Math.max(maxG, gOf(+k, P[k]));
+  if (maxG > 0) { try { await B.setLeader('story', { nick: me.nick, g: maxG, score: me.story.best, v: maxG * 1e7 + Math.min(me.story.best, 9999999) }); } catch (e) {} }
+  const opened = stage < 6 && old < UNLOCK && r.cleared >= UNLOCK;
   const btns = [];
-  if (r.clear && stage < STAGES) btns.push(['다음 스테이지', () => dragonSelect('story', stage + 1), 'big']);
-  btns.push(['다시 하기', () => dragonSelect('story', stage)], ['스테이지 선택', stageSelect, 'ghost']);
-  resultPanel(s, { title: r.clear ? (stage === STAGES ? '모든 스테이지 정복!' : '스테이지 클리어!') : '추락…', cls: r.clear ? 'win' : 'lose',
-    lines: [`점수 <b>${fmt(r.score)}</b>`, `보상 <b class="gold">+${fmt(pts)}P</b>${first ? ' <small>첫 클리어 보너스 포함</small>' : ''}${used && used.clover ? ' <small>클로버 2배</small>' : ''}`], buttons: btns });
+  if (opened || (r.done && stage < 6)) btns.push([`${stage + 1}스테이지로`, () => roundModalAfter(stage), 'big']);
+  btns.push(['다시 도전', () => { stageSelect(); roundModal(stage - 1); }], ['스테이지 선택', stageSelect, 'ghost']);
+  resultPanel(s, { title: r.done ? '스테이지 정복!' : r.quit ? '도전 종료' : '추락…', cls: r.done ? 'win' : 'lose',
+    lines: [`${STAGES[stage - 1].n} · <b>${r.cleared >= start ? `${stage}-${r.cleared}` : '첫 라운드'}</b>까지 격파${rec ? ' <small>최고 기록 갱신!</small>' : ''}`,
+      `점수 <b>${fmt(r.score)}</b>`, `보상 <b class="gold">+${fmt(pts)}P</b>${used && used.clover ? ' <small>클로버 2배</small>' : ''}`,
+      opened ? `<b class="gold">${stage + 1}스테이지 ${esc(STAGES[stage].n)}가 열렸어요!</b>` : (stage < 6 && old < UNLOCK && !opened ? `<small>${stage}-${UNLOCK}까지 깨면 다음 스테이지가 열려요</small>` : '')].filter(Boolean), buttons: btns });
 }
+function roundModalAfter(stage) { stageSelect(); roundModal(stage); }
 
 /* ---------- 대전: 로비 ---------- */
 function lobby() {
@@ -284,15 +311,15 @@ async function hof(tab) {
       if (rows && !rows.length && i === 0) { layer.append(place(p, [H.cols[1][0], y0, H.cols[2][1], y1], el('div', 'hofcell', '아직 기록이 없어요'))); continue; }
       if (!e) continue;
       const nm = place(p, [H.cols[1][0], y0, H.cols[1][1], y1], el('div', 'hofcell' + (e.uid === B.uid ? ' me' : ''), esc(e.nick)));
-      const v = place(p, [H.cols[2][0], y0, H.cols[2][1], y1], el('div', 'hofcell val', tab ? `${fmt(e.r)}점` : `${e.stage}단계`));
-      v.title = tab ? `${e.w || 0}승 ${e.l || 0}패` : `최고 ${fmt(e.score)}점`; layer.append(nm, v);
+      const v = place(p, [H.cols[2][0], y0, H.cols[2][1], y1], el('div', 'hofcell val', tab ? `${fmt(e.r)}점` : (e.g ? gLabel(e.g) : '-')));
+      v.title = tab ? `${e.w || 0}승 ${e.l || 0}패` : `최고 점수 ${fmt(e.score)}점`; layer.append(nm, v);
     }
   };
   show(s); draw();
   try {
     rows = await B.top(mode); draw();
     const r = await B.rank(mode);
-    mine.textContent = r ? `${r.rank}위 · ${tab ? fmt(r.data.r) + '점' : r.data.stage + '단계'}` : (tab ? '대전 기록 없음' : '클리어 기록 없음');
+    mine.textContent = r ? `${r.rank}위 · ${tab ? fmt(r.data.r) + '점' : gLabel(r.data.g)}` : (tab ? '대전 기록 없음' : '클리어 기록 없음');
   } catch (e) { rows = []; draw(); mine.textContent = '-'; toast(e.message); }
 }
 
@@ -398,10 +425,10 @@ async function adminPage() {
   try { users = await B.listUsers(); draw(); } catch (e) { list.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 function editUser(u, reload) {
-  const sty = Object.assign({ clr: 0, best: 0 }, u.story), pv = Object.assign({ r: 1000, w: 0, l: 0 }, u.pvp), dr = Object.assign({}, u.dragons);
+  const sty = { p: Object.assign({}, u.story && u.story.p), best: (u.story && u.story.best) || 0 }, pv = Object.assign({ r: 1000, w: 0, l: 0 }, u.pvp), dr = Object.assign({}, u.dragons);
   const num = (k, v, l, max) => `<label>${l}<input type="number" min="0" ${max ? `max="${max}"` : ''} data-k="${k}" value="${v}"></label>`;
   const inner = el('div', 'edit', `<button class="x" aria-label="닫기">×</button><h3>${esc(u.nick)} <small>${esc(u.name)}</small></h3>
-    <div class="fields">${num('points', u.points || 0, '포인트')}${num('clr', sty.clr, '스토리 진행(단계)', 25)}${num('best', sty.best, '스토리 최고 점수')}${num('r', pv.r, '대전 점수')}${num('w', pv.w, '승')}${num('l', pv.l, '패')}</div>
+    <div class="fields">${num('points', u.points || 0, '포인트')}${STAGES.map((st, i) => num('p' + (i + 1), sty.p[i + 1] || 0, `${i + 1}스테이지 최고 라운드`, 20)).join('')}${num('best', sty.best, '스토리 최고 점수')}${num('r', pv.r, '대전 점수')}${num('w', pv.w, '승')}${num('l', pv.l, '패')}</div>
     <div class="dtools"><b>보유 드래곤</b><button class="btn sm" data-a="all">전체 지급</button><button class="btn sm ghost" data-a="none">전체 회수</button></div>
     <div class="dchk">${TIERS.map((t, ti) => `<div><h4 style="color:${t.c}">${t.n}</h4>${DRAGONS.filter(d => d.tier === ti).map(d => `<label><input type="checkbox" data-d="${d.id}" ${dr[d.id] ? 'checked' : ''}>${esc(d.name)}</label>`).join('')}</div>`).join('')}</div>
     <div class="rbtns"><button class="btn ghost" data-a="dels">스토리 랭킹 삭제</button><button class="btn ghost" data-a="delp">대전 랭킹 삭제</button><button class="btn big" data-a="save">저장</button></div>`);
@@ -417,10 +444,11 @@ function editUser(u, reload) {
       const v = k => Math.max(0, Math.floor(+inner.querySelector(`[data-k="${k}"]`).value || 0));
       const dragons = {}; for (const c of inner.querySelectorAll('[data-d]')) if (c.checked) dragons[c.dataset.d] = (u.dragons && u.dragons[c.dataset.d]) || Date.now();
       if (!Object.keys(dragons).length) return toast('드래곤을 하나 이상 남겨 주세요.');
-      const clr = Math.min(25, v('clr')), patch = { points: v('points'), 'story/clr': clr, 'story/best': v('best'), 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
+      const sp = {}; let maxG = 0; for (let i = 1; i <= 6; i++) { const r = Math.min(20, v('p' + i)); if (r) { sp[i] = r; maxG = Math.max(maxG, gOf(i, r)); } }
+      const patch = { points: v('points'), story: { p: sp, best: v('best') }, 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
       if (!dragons[u.sel]) patch.sel = +Object.keys(dragons)[0];
       await B.save(patch, u.uid);
-      await B.setLeader('story', clr > 0 ? { nick: u.nick, stage: clr, score: v('best'), v: clr * 1e7 + Math.min(v('best'), 9999999) } : null, u.uid);
+      await B.setLeader('story', maxG > 0 ? { nick: u.nick, g: maxG, score: v('best'), v: maxG * 1e7 + Math.min(v('best'), 9999999) } : null, u.uid);
       await B.setLeader('pvp', (v('w') + v('l') > 0 || v('r') !== 1000) ? { nick: u.nick, r: v('r'), w: v('w'), l: v('l') } : null, u.uid);
       if (u.uid === B.uid) apply(me, patch);
       toast('저장했어요.'); m.remove(); refreshPts(); reload();
@@ -432,7 +460,7 @@ function editUser(u, reload) {
 (async function boot() {
   fit(); busy(true);
   try { B = await createBackend(); } catch (e) { console.error(e); }
-  try { const p = B.uid ? await B.current() : null; if (p) { me = p; admin = isAdminNick(me.nick); normalize(me); } } catch (e) { me = null; }
+  try { const p = B.uid ? await B.current() : null; if (p) { me = p; admin = isAdminNick(me.nick); normalize(me); fixUp(); } } catch (e) { me = null; }
   busy(false);
   if (me) menu(); else login();
   const ld = $('#loading'); ld && ld.remove();
