@@ -249,3 +249,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .welcome{width:100%}.welcome h3{margin:0;font-weight:400;color:#ffe27a}.welcome p{margin:.3em 0}
 .wgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35em;margin-top:.4em}
 .wgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:.6em;border:2px solid #3fa34d}
+.rbest{margin:.2em .9em 0;font-size:1.1em;text-align:center}.rbest b{font-weight:400;color:#c9304c}
+.ritems{margin:0 .9em;color:#24521f}.ritems .ichk small{color:#7a6a4a}
+.rstart{justify-content:center}.rstart .btn{flex:1}
+.soon{position:absolute;display:flex;align-items:flex-end;justify-content:flex-end;padding:0 .5em .2em 0;pointer-events:none;background:#0008;border-radius:.6em;color:#ffd86b;font-size:.75em}
