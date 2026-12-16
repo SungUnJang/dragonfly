@@ -88,6 +88,16 @@ function menu() {
   const names = ['스토리 모드', '대전모드', '명예의 전당', '상점', '드래곤 도감', '끝내기'];
   UI.menu.btn.forEach((r, i) => hs(p, r, names[i], acts[i]));
   if (admin) { const a = el('button', 'adminbtn', '관리자'); a.onclick = adminPage; p.append(a); }
+  // 도감에서 고른 드래곤이 하늘을 작게 날아다녀요
+  const fc = place(p, [0, 330, UI.menu.w, 890], el('canvas', 'flyer')); fc.width = 470; fc.height = 280; fc.setAttribute('aria-hidden', 'true');
+  const cx = fc.getContext('2d'), id = owned(me.sel) ? me.sel : 0, D = DRAGONS[id], fw = D.tier >= 4 ? 84 : 50; let run = true, t0 = performance.now(), px = 235, py = 140, ang = 0;
+  const loop = now => { if (!run) return; const t = (now - t0) / 1000;
+    const nx = 235 + Math.sin(t * .35) * 170 + Math.sin(t * .9) * 20, ny = 140 + Math.sin(t * .7) * 80;
+    const a = Math.atan2(ny - py, nx - px) + Math.PI / 2; if (Math.hypot(nx - px, ny - py) > .05) ang += (Math.atan2(Math.sin(a - ang), Math.cos(a - ang))) * .08; px = nx; py = ny;
+    cx.clearRect(0, 0, 470, 280); cx.fillStyle = 'rgba(30,60,110,.18)'; cx.beginPath(); cx.ellipse(px + 10, py + 26, fw * .3, fw * .1, 0, 0, Math.PI * 2); cx.fill();
+    drawDragon(cx, id, px, py, fw, now - t0, ang); requestAnimationFrame(loop); };
+  loadImg(id).then(() => requestAnimationFrame(loop));
+  s._cleanup = () => { run = false; };
   show(s);
 }
 
@@ -111,7 +121,7 @@ function roundModal(i) {
   const st = STAGES[i], b = bestR(i), S = i + 1, d = DRAGONS[owned(me.sel) ? me.sel : 0];
   const inner = el('div', 'roundm', `<div class="rhead" role="img" aria-label="${S}스테이지 ${esc(st.n)}" style="background-image:url(assets/ui/ban${i}.webp)"></div>
     <p class="rbest">이전 최고 기록 <b>${b ? `${S}-${b}` : '없음'}</b></p>
-    <div class="rstart"><button class="btn ghost" data-a="no">취소</button><button class="btn big" data-a="go">도전 시작<small>${esc(dname(d.id))} 출전</small></button></div>`);
+    <div class="rstart"><button class="btn ghost" data-a="no">취소</button><button class="btn big" data-a="go">도전 시작</button></div>`);
   const m = modal(inner, 'statwrap');
   m.onclick = async e => {
     const a = e.target.closest('[data-a]'); if (e.target === m || (a && a.dataset.a === 'no')) return m.remove(); if (!a) return;
@@ -306,7 +316,7 @@ async function hof(tab) {
   const draw = () => {
     layer.innerHTML = '';
     for (let i = 0; i < 10; i++) {
-      const y0 = H.y0 + i * H.step, y1 = y0 + H.rh, e = rows && rows[page * 10 + i];
+      const [y0, y1] = H.rows[i], e = rows && rows[page * 10 + i];
       if (page > 0) { const rk = place(p, [H.cols[0][0] + 6, y0 + 4, H.cols[0][1] - 4, y1 - 4], el('div', 'hofrank', String(page * 10 + i + 1))); rk.style.background = i < 3 ? ROWC[tab][i] : CREAM; layer.append(rk); }
       if (!rows && i === 0) { layer.append(place(p, [H.cols[1][0], y0, H.cols[2][1], y1], el('div', 'hofcell', '불러오는 중…'))); continue; }
       if (rows && !rows.length && i === 0) { layer.append(place(p, [H.cols[1][0], y0, H.cols[2][1], y1], el('div', 'hofcell', '아직 기록이 없어요'))); continue; }
