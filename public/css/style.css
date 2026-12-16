@@ -253,3 +253,4 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .ritems{margin:0 .9em;color:#24521f}.ritems .ichk small{color:#7a6a4a}
 .rstart{justify-content:center}.rstart .btn{flex:1}
 .soon{position:absolute;display:flex;align-items:flex-end;justify-content:flex-end;padding:0 .5em .2em 0;pointer-events:none;background:#0008;border-radius:.6em;color:#ffd86b;font-size:.75em}
+.flyer{position:absolute;pointer-events:none}
