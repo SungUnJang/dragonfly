@@ -46,7 +46,7 @@ function custom(title, back, cls = 'forest') {
   const body = el('div', 'cbody'); s.append(head, body); return { s, body, head };
 }
 const refreshPts = () => { for (const p of box.querySelectorAll('.pts')) p.textContent = fmt(me.points) + 'P'; };
-function fixUp() { if (me && me._fix) { delete me._fix; save({ dragons: me.dragons }); } }
+function fixUp() { if (me && me._fix) { delete me._fix; save({ dragons: me.dragons }); } if (me && admin) { B.setLeader('story', null).catch(() => {}); B.setLeader('pvp', null).catch(() => {}); } }
 function normalize(p) { p.points = p.points || 0; p.dragons = p.dragons || {}; p.story = { p: Object.assign({}, p.story && p.story.p), best: (p.story && p.story.p && p.story.best) || 0 }; for (let i = 0; i < 8; i++) if (!p.dragons[i]) { p.dragons[i] = Date.now(); p._fix = 1; } p.pvp = Object.assign({ r: 1000, w: 0, l: 0 }, p.pvp); p.items = p.items || {}; p.names = p.names || {}; if (!isAdminNick(p.nick) && !p.dragons[p.sel]) p.sel = +Object.keys(p.dragons)[0] || 0; if (p.sel == null) p.sel = 0; return p; }
 
 /* ---------- 로그인 · 회원가입 ---------- */
@@ -108,15 +108,15 @@ function stageSelect() {
   show(s);
 }
 function roundModal(i) {
-  const st = STAGES[i], b = bestR(i), S = i + 1;
-  const tr = [[1, 15], [16, 20]].map(([a, z]) => `${S}-${a}~${S}-${z} ${tierTag(recTier(S, a))}`).join(' · ');
-  const inner = el('div', 'roundm', `<button class="x" aria-label="닫기">×</button><div class="rhead" role="img" aria-label="${S}스테이지 ${esc(st.n)}" style="background-image:url(assets/ui/ban${i}.webp)"><small>${esc(st.lv)} 난이도</small></div>
-    <p class="rdesc">${esc(st.d)}</p>
-    <h4>라운드 진행도</h4><div class="rgrid">${Array.from({ length: ROUNDS }, (_, k) => { const r = k + 1, cls = r === 20 ? 'fin' : r % 5 === 0 ? 'mid' : ''; return `<span class="rc ${cls} ${r <= b ? 'ok' : ''}">${r === 20 ? '최종' : r % 5 === 0 ? '보스' : r}</span>`; }).join('')}</div>
-    <p class="rinfo">5·10·15라운드 중간 보스 <em>${esc(st.mid)}</em>, 20라운드 최종 보스 <em>${esc(st.boss)}</em><br>추천 등급: ${tr}<br>최고 기록 <b>${b ? `${S}-${b}` : '없음'}</b>${i < 5 ? ` · ${S}-${UNLOCK}까지 깨면 다음 스테이지가 열려요` : ''}</p>
-    <p class="rinfo">들어가면 <b>${S}-1부터 ${S}-20까지</b> 쉬지 않고 이어서 진행해요. 라운드가 오를수록 점점 어려워져요.</p><div class="rstart"><button class="btn big" data-r="1">도전 시작</button></div>`);
+  const st = STAGES[i], b = bestR(i), S = i + 1, d = DRAGONS[owned(me.sel) ? me.sel : 0];
+  const inner = el('div', 'roundm', `<div class="rhead" role="img" aria-label="${S}스테이지 ${esc(st.n)}" style="background-image:url(assets/ui/ban${i}.webp)"></div>
+    <p class="rbest">이전 최고 기록 <b>${b ? `${S}-${b}` : '없음'}</b></p>
+    <div class="rstart"><button class="btn ghost" data-a="no">취소</button><button class="btn big" data-a="go">도전 시작<small>${esc(dname(d.id))} 출전</small></button></div>`);
   const m = modal(inner, 'statwrap');
-  m.onclick = e => { if (e.target === m || e.target.closest('.x')) return m.remove(); const r = e.target.closest('[data-r]'); if (r) { m.remove(); dragonSelect('story', { stage: S, start: +r.dataset.r }); } };
+  m.onclick = async e => {
+    const a = e.target.closest('[data-a]'); if (e.target === m || (a && a.dataset.a === 'no')) return m.remove(); if (!a) return;
+    m.remove(); startStory(S, d.id, {});
+  };
 }
 function welcome() {
   const inner = el('div', 'confirm welcome', `<h3>환영해요, ${esc(me.nick)}님!</h3><p>응애 드래곤 8마리를 모두 드렸어요.</p><div class="wgrid">${DRAGONS.filter(d => d.tier === 0).map(d => `<img src="${portrait(d.id)}" alt="${esc(d.name)}">`).join('')}</div><div class="rbtns"><button class="btn" data-a="ok">시작하기</button></div>`);
@@ -163,7 +163,8 @@ function resultPanel(s, { title, cls, lines, buttons }) {
 }
 
 /* ---------- 스토리 플레이 ---------- */
-async function startStory(stage, start, id, used) {
+async function startStory(stage, id, used) {
+  const start = 1;
   const { s, cv, cutin } = gameScreen();
   const pb = el('button', 'gbtn pause', '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>'); pb.setAttribute('aria-label', '일시정지');
   const sb = el('button', 'gbtn spx', '필살기<small>X</small>');
@@ -171,15 +172,15 @@ async function startStory(stage, start, id, used) {
   const g = new Story(cv, { dragon: id, stage, start, items: used, cutin, dname: dname(id),
     onHud: h => sb.classList.toggle('rdy', h.ready),
     onPause: () => pause(true),
-    onChoice: (cards, pick) => {
-      const m = el('div', 'result on choice', `<h2>버프를 하나 고르세요</h2><div class="cards">${cards.map(c => `<button class="bcard" data-k="${c.k}" style="--bc:${c.c}"><i>${esc(c.ic)}</i><b>${esc(c.n)}</b><small>${esc(c.d)}</small>${c.k === 'heal' || c.k === 'maxhp' ? '' : `<em>Lv.${c.lv} → ${c.lv + 1}</em>`}</button>`).join('')}</div>`);
+    onChoice: (cards, pick, title) => {
+      const m = el('div', 'result on choice', `<h2>${esc(title || '버프를 하나 고르세요')}</h2><div class="cards">${cards.map(c => `<button class="bcard" data-k="${c.k}" style="--bc:${c.c}"><i>${esc(c.ic)}</i><b>${esc(c.n)}</b><small>${esc(c.d)}</small>${c.k === 'heal' ? '' : `<em>Lv.${c.lv} → ${c.lv + 1}</em>`}</button>`).join('')}</div>`);
       m.onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; m.remove(); pick(b.dataset.k); }; s.append(m);
     },
     onEnd: r => storyEnd(s, stage, start, id, r, used) });
-  s._game = g; s._cleanup = () => g.stop(); g.start();
+  s._game = g; if (location.hash === '#dbg') window.__df = g; s._cleanup = () => g.stop(); g.start();
   sb.onclick = () => g.special();
   const pause = on => {
-    if (g.state === 'end' || g.state === 'choice') return; g.paused = on; let m = s.querySelector('.pausem'); if (m) m.remove(); if (!on) return;
+    if (g.state === 'end' || g.choosing) return; g.paused = on; let m = s.querySelector('.pausem'); if (m) m.remove(); if (!on) return;
     m = el('div', 'result on pausem', `<h2>일시정지</h2><p>${stage}-${Math.max(1, g.round)} 라운드</p><div class="rbtns"></div>`);
     const add = (t, f, c) => { const b = el('button', 'btn ' + (c || ''), t); b.onclick = f; m.querySelector('.rbtns').append(b); };
     add('계속하기', () => pause(false), 'big'); add(SFX.on ? '소리 끄기' : '소리 켜기', e => { SFX.on = !SFX.on; try { localStorage.setItem('df-mute', SFX.on ? '0' : '1'); } catch (x) {} e.target.textContent = SFX.on ? '소리 끄기' : '소리 켜기'; });
@@ -198,7 +199,7 @@ async function storyEnd(s, stage, start, id, r, used) {
   if (r.cleared > old) patch['story/p/' + stage] = r.cleared;
   await save(patch);
   const P = me.story.p || {}; let maxG = 0; for (const k in P) if (P[k] > 0) maxG = Math.max(maxG, gOf(+k, P[k]));
-  if (maxG > 0) { try { await B.setLeader('story', { nick: me.nick, g: maxG, score: me.story.best, v: maxG * 1e7 + Math.min(me.story.best, 9999999) }); } catch (e) {} }
+  if (maxG > 0 && !admin) { try { await B.setLeader('story', { nick: me.nick, g: maxG, score: me.story.best, v: maxG * 1e7 + Math.min(me.story.best, 9999999) }); } catch (e) {} }
   const opened = stage < 6 && old < UNLOCK && r.cleared >= UNLOCK;
   const btns = [];
   if (opened || (r.done && stage < 6)) btns.push([`${stage + 1}스테이지로`, () => roundModalAfter(stage), 'big']);
@@ -286,7 +287,7 @@ async function startVersus(rid, room, isHost) {
     const patch = { points: me.points + pts };
     if (!bot) { patch['pvp/r'] = Math.max(0, me.pvp.r + dr); patch[win ? 'pvp/w' : 'pvp/l'] = (me.pvp[win ? 'w' : 'l'] || 0) + 1; }
     await save(patch);
-    if (!bot) { try { await B.setLeader('pvp', { nick: me.nick, r: me.pvp.r, w: me.pvp.w, l: me.pvp.l }); } catch (e) {} }
+    if (!bot && !admin) { try { await B.setLeader('pvp', { nick: me.nick, r: me.pvp.r, w: me.pvp.w, l: me.pvp.l }); } catch (e) {} }
     setTimeout(() => resultPanel(s, { title: win ? '승리!' : '패배…', cls: win ? 'win' : 'lose',
       lines: [r.left ? '상대가 나갔어요.' : `${esc(me.nick)} vs ${esc(oppNick)}`, `보상 <b class="gold">+${fmt(pts)}P</b>${bot ? '' : ` · 대전 점수 <b>${dr > 0 ? '+' : ''}${dr}</b> (${fmt(me.pvp.r)}점)`}`],
       buttons: [[bot ? '다시 연습' : '로비로', bot ? () => startVersus(null, null, false) : lobby, 'big'], ['시작 화면', menu, 'ghost']] }), 900);
@@ -317,16 +318,16 @@ async function hof(tab) {
   };
   show(s); draw();
   try {
-    rows = await B.top(mode); draw();
-    const r = await B.rank(mode);
-    mine.textContent = r ? `${r.rank}위 · ${tab ? fmt(r.data.r) + '점' : gLabel(r.data.g)}` : (tab ? '대전 기록 없음' : '클리어 기록 없음');
+    rows = (await B.top(mode)).filter(e => !isAdminNick(e.nick)); draw();
+    const r = admin ? null : await B.rank(mode);
+    mine.textContent = admin ? '관리자는 순위에서 빠져요' : r ? `${r.rank}위 · ${tab ? fmt(r.data.r) + '점' : gLabel(r.data.g)}` : (tab ? '대전 기록 없음' : '클리어 기록 없음');
   } catch (e) { rows = []; draw(); mine.textContent = '-'; toast(e.message); }
 }
 
 /* ---------- 상점 ---------- */
 function shop(tab) {
   const S = UI.shop, s = scr('picscr'), p = pic('shop', S.w, S.h); s.append(p);
-  hs(p, S.back, '뒤로', menu); hs(p, S.tabs[0], '뽑기', () => shop(0)); hs(p, S.tabs[1], '아이템', () => shop(1));
+  hs(p, S.back, '뒤로', menu); hs(p, S.tabs[0], '뽑기', () => shop(0)); hs(p, S.tabs[1], '아이템 (준비 중)', () => toast('아이템 상점은 준비 중이에요.')); place(p, S.tabs[1], el('div', 'soon', '준비 중'));
   place(p, S.tabs[tab], el('div', 'tabsel'));
   const pp = el('span', 'pts shoppts', fmt(me.points) + 'P'); p.append(pp);
   if (tab === 0) S.buy.forEach((r, i) => hs(p, r, EGGS[i].n + ' 구매', () => buyEgg(i)));
@@ -393,12 +394,12 @@ function statModal(id) {
     ${barH('이동 속도', d.spd, d.spd / 6.5, d.spd)}
     ${barH('체력', d.hp, d.hp / 9, d.hp)}
     <div class="skills"><p><b>일반 공격</b> ${esc(d.an)}</p><p><b>필살기</b> ${esc(d.sn)} <small>${d.sp.map(x => spNames[x]).join(' → ')}</small></p></div>
-    <div class="rbtns">${has ? `<button class="btn" data-a="sel">${me.sel === id ? '대표 드래곤' : '대표 드래곤으로 설정'}</button>` : '<p class="muted">아직 얻지 못한 드래곤이에요. 상점에서 알을 부화해 보세요.</p>'}</div>`);
+    <div class="rbtns">${has ? `<button class="btn" data-a="sel">${me.sel === id ? '지금 플레이 중인 드래곤' : '이 드래곤으로 플레이'}</button>` : '<p class="muted">아직 얻지 못한 드래곤이에요. 상점에서 알을 부화해 보세요.</p>'}</div>`);
   const m = modal(inner, 'statwrap');
   const c = inner.querySelector('canvas').getContext('2d'); let run = true, t0 = performance.now();
   const loop = now => { if (!run) return; c.clearRect(0, 0, 200, 200); drawDragon(c, id, 100, 100, d.tier >= 4 ? 190 : 120, now - t0); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   const close = () => { run = false; m.remove(); };
-  m.onclick = async e => { if (e.target === m || e.target.closest('.x')) return close(); if (e.target.dataset.a === 'ren') { close(); return rename(id, () => statModal(id)); } if (e.target.dataset.a === 'sel') { await save({ sel: id }); e.target.textContent = '대표 드래곤'; toast(`${dname(id)}을(를) 대표 드래곤으로 정했어요.`); } };
+  m.onclick = async e => { if (e.target === m || e.target.closest('.x')) return close(); if (e.target.dataset.a === 'ren') { close(); return rename(id, () => statModal(id)); } if (e.target.dataset.a === 'sel') { await save({ sel: id }); e.target.textContent = '지금 플레이 중인 드래곤'; toast(`이제 ${dname(id)}(으)로 플레이해요.`); } };
 }
 
 function rename(id, after) {
@@ -448,8 +449,8 @@ function editUser(u, reload) {
       const patch = { points: v('points'), story: { p: sp, best: v('best') }, 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
       if (!dragons[u.sel]) patch.sel = +Object.keys(dragons)[0];
       await B.save(patch, u.uid);
-      await B.setLeader('story', maxG > 0 ? { nick: u.nick, g: maxG, score: v('best'), v: maxG * 1e7 + Math.min(v('best'), 9999999) } : null, u.uid);
-      await B.setLeader('pvp', (v('w') + v('l') > 0 || v('r') !== 1000) ? { nick: u.nick, r: v('r'), w: v('w'), l: v('l') } : null, u.uid);
+      await B.setLeader('story', maxG > 0 && !isAdminNick(u.nick) ? { nick: u.nick, g: maxG, score: v('best'), v: maxG * 1e7 + Math.min(v('best'), 9999999) } : null, u.uid);
+      await B.setLeader('pvp', !isAdminNick(u.nick) && (v('w') + v('l') > 0 || v('r') !== 1000) ? { nick: u.nick, r: v('r'), w: v('w'), l: v('l') } : null, u.uid);
       if (u.uid === B.uid) apply(me, patch);
       toast('저장했어요.'); m.remove(); refreshPts(); reload();
     } catch (x) { toast(x.message); } finally { busy(false); }
