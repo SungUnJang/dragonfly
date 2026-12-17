@@ -71,6 +71,8 @@ function localBackend() {
       const f = mode === 'story' ? 'v' : 'r';
       return { rank: 1 + Object.values(db.leader[mode]).filter(v => (v[f] || 0) > (mine[f] || 0)).length, data: mine };
     },
+    async getNotice() { return db.notice || null; },
+    async setNotice(n) { db.notice = n; persist(); },
     async listUsers() { return Object.entries(db.users).map(([u, v]) => ({ uid: u, ...strip(v) })); },
     online: false,
     watchRooms(cb) { cb([]); return () => {}; },
@@ -122,6 +124,8 @@ async function firebaseBackend() {
       const s = await D.get(D.query(R('leader/' + mode), D.orderByChild(f), D.startAfter(m.val()[f] || 0)));
       return { rank: 1 + s.size, data: m.val() };
     }),
+    getNotice: wrap(async () => { const s = await D.get(R('notice')); return s.val(); }),
+    setNotice: wrap(async n => { await D.set(R('notice'), n); }),
     listUsers: wrap(async () => { const s = await D.get(R('users')); const o = []; s.forEach(c => { o.push({ uid: c.key, ...c.val() }); }); return o; }),
     // ---- 대전 방 ----
     watchRooms(cb) {

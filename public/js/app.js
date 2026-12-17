@@ -94,11 +94,21 @@ function busy(on) { let b = $('#busy'); if (!b) { b = el('div', '', '<i></i>'); 
 /* ---------- 시작 화면 ---------- */
 function menu() {
   const s = scr('picscr'), p = pic('menu', UI.menu.w, UI.menu.h); s.append(p);
-  const acts = [stageSelect, lobby, () => hof(0), () => shop(0), () => dex(me.sel != null ? DRAGONS[me.sel].tier : 0), async () => { await B.logout(); me = null; admin = false; login(); }];
+  const acts = [stageSelect, lobby, () => hof(0), () => shop(0), () => dex(me.sel != null ? DRAGONS[me.sel].tier : 0), async () => { await B.logout(); me = null; admin = false; noticeSeen = false; login(); }];
   const names = ['스토리 모드', '대전모드', '명예의 전당', '상점', '드래곤 도감', '끝내기'];
   UI.menu.btn.forEach((r, i) => hs(p, r, names[i], acts[i]));
   if (admin) { const a = el('button', 'adminbtn', '관리자'); a.onclick = adminPage; p.append(a); }
   show(s);
+  if (!noticeSeen) { noticeSeen = true; B.getNotice().then(n => { if (n && n.on && String(n.text || '').trim() && cur === s) showNotice(n.text); }).catch(() => {}); }
+}
+/* ---------- 공지사항: 접속 후 처음 시작 화면에서 한 번 ---------- */
+let noticeSeen = false;
+function showNotice(text) {
+  const N = UI.notice, p = pic('notice', N.w, N.h, 'pic2 noticew');
+  place(p, N.body, el('div', 'ntext', esc(text)));
+  const m = modal(p, 'popm');
+  hs(p, N.x, '닫기', () => m.remove()); hs(p, N.ok, '확인', () => m.remove());
+  return m;
 }
 
 /* ---------- 스토리: 스테이지 선택 ---------- */
@@ -451,6 +461,13 @@ function rename(id, after) {
 /* ---------- 관리자 ---------- */
 async function adminPage() {
   const { s, body } = custom('관리자 · 유저 관리', menu);
+  const nb = el('div', 'nedit', `<b>공지사항</b><textarea class="tinp" rows="7" maxlength="2000" placeholder="패치 내역이나 알릴 내용을 적어 주세요."></textarea><div class="nrow"><label><input type="checkbox"> 접속하면 시작 화면에 공지 띄우기</label><span><button class="btn sm ghost" data-a="pv">미리보기</button><button class="btn sm" data-a="sv">공지 저장</button></span></div>`);
+  const ta = nb.querySelector('textarea'), on = nb.querySelector('input');
+  B.getNotice().then(n => { if (n) { ta.value = n.text || ''; on.checked = !!n.on; } }).catch(() => {});
+  nb.onclick = async e => { const a = e.target.dataset.a; if (!a) return;
+    if (a === 'pv') return ta.value.trim() ? showNotice(ta.value) : toast('공지 내용을 먼저 적어 주세요.');
+    try { await B.setNotice({ text: ta.value, on: on.checked, t: Date.now() }); toast(on.checked ? '공지를 저장했어요. 다음 접속부터 보여요.' : '공지를 저장했어요. 지금은 띄우지 않아요.'); } catch (err) { toast(err.message); } };
+  body.append(nb);
   const q = el('input', 'tinp'); q.placeholder = '닉네임·이름 검색';
   const list = el('div', 'ulist', '<p class="muted">불러오는 중…</p>');
   body.append(el('p', 'muted', '관리자 계정은 모든 드래곤과 스테이지가 열려 있어 바로 테스트할 수 있어요.'), q, list); show(s);
