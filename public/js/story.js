@@ -394,8 +394,8 @@ export class Story extends Base {
   drop(x, y, k) { this.items.push({ x, y, k, vy: -1.5, t: 0 }); }
   chain(from, n, dmg) { let cur = from; const hit = new Set([from]); for (let i = 0; i < n; i++) { let b = null, bd = 160 * 160; for (const e of this.E) { if (e.dead || hit.has(e)) continue; const d = d2(cur, e); if (d < bd) { bd = d; b = e; } } if (!b) break; this.fx.bolt(cur.x, cur.y, b.x, b.y, '#dfe6ff', 8); this.hitE(b, dmg * .8); hit.add(b); cur = b; } }
   get alive() { return this.state !== 'end' && this.state !== 'dead'; }
-  // 부활의 영약: 체력 1로 되살아나 잠깐 무적으로 이어서 진행
-  revive() { const P = this.pl; P.hp = 1; P.inv = 200; this.state = this.prev === 'rest' ? 'rest' : 'wave'; this.eb = []; this.hz = []; this.paused = false; this.fx.ring(P.x, P.y, '#ffe27a', 160, 30, 8); this.fx.part(P.x, P.y, '#ffe27a', 40, 6, 40, 4); this.flash = 12; this.pop = { t: '부활!', c: '#ffe27a', l: 70 }; SFX.sp(); }
+  // 부활의 영약: 최대 체력의 절반(올림)으로 되살아나 잠깐 무적으로 이어서 진행
+  revive() { const P = this.pl; P.hp = Math.max(1, Math.ceil(P.mhp / 2)); P.inv = 200; this.state = this.prev === 'rest' ? 'rest' : 'wave'; this.eb = []; this.hz = []; this.paused = false; this.fx.ring(P.x, P.y, '#ffe27a', 160, 30, 8); this.fx.part(P.x, P.y, '#ffe27a', 40, 6, 40, 4); this.flash = 12; this.pop = { t: '부활!', c: '#ffe27a', l: 70 }; SFX.sp(); }
   finish() { this.state = 'end'; this.paused = false; this.o.onEnd({ cleared: this.cleared, score: this.score, done: false }); }
   hurtMe() {
     const P = this.pl; if (P.inv > 0 || !this.alive) return;

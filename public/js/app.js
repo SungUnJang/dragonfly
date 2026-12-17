@@ -200,7 +200,7 @@ async function startStory(stage, id, used) {
 // 쓰러지면 10초 안에 부활의 영약을 쓸 수 있어요
 function deathCountdown(s, g) {
   const have = me.items.revive || 0, can = have > 0 && !g._revived;
-  const msg = g._revived ? '부활의 영약은 한 판에 한 번만 쓸 수 있어요.' : have ? '부활의 영약을 쓰면 체력 1로 이어서 할 수 있어요.' : '부활의 영약이 없어요. 상점 아이템에서 살 수 있어요.';
+  const msg = g._revived ? '부활의 영약은 한 판에 한 번만 쓸 수 있어요.' : have ? '부활의 영약을 쓰면 체력 절반으로 이어서 할 수 있어요.' : '부활의 영약이 없어요. 상점 아이템에서 살 수 있어요.';
   const m = el('div', 'result on death', `<h2>쓰러졌어요!</h2><div class="cd">10</div><p>${msg}</p><div class="rbtns"><button class="btn big" data-a="rev" ${can ? '' : 'disabled'}><img src="assets/ui/item_revive.webp" alt="">부활의 영약 사용<small>보유 ${have}개</small></button><button class="btn ghost" data-a="end">끝내기</button></div>`);
   s.append(m); let n = 10, done = false;
   const end = () => { if (done) return; done = true; clearInterval(iv); m.remove(); g.finish(); };
