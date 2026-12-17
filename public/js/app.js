@@ -341,8 +341,9 @@ function shop(tab) {
   p.append(el('span', 'pts shoppts', fmt(me.points) + 'P'));
   if (tab === 0) S.buy.forEach((r, i) => {
     const E = EGGS[i];
-    if (E.need != null && !admin) { const all = DRAGONS.filter(d => d.tier === E.need), got = all.filter(d => owned(d.id)).length;
-      if (got < all.length) place(p, [r[0] - 6, r[1] - 6, r[2] + 6, r[3] + 6], el('div', 'eglock', `<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>${TIERS[E.need].n} ${got}/${all.length}</span>`)); }
+    if (E.need != null && !admin && DRAGONS.filter(d => d.tier === E.need).some(d => !owned(d.id))) { const all = DRAGONS.filter(d => d.tier === E.need), got = all.filter(d => owned(d.id)).length;
+      place(p, [r[0] - 6, r[1] - 6, r[2] + 6, r[3] + 6], el('div', 'eglock', `<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>${TIERS[E.need].n} ${got}/${all.length}</span>`)); }
+    else if (!admin && !left(i).length) place(p, [r[0] - 6, r[1] - 6, r[2] + 6, r[3] + 6], el('div', 'eglock done', `<span>모두 보유</span>`));
     hs(p, r, E.n + ' 구매', () => buyEgg(i));
   });
   else ITEMS.forEach((it, i) => { place(p, S.own[i], el('div', 'itemown', `보유 ${me.items[it.k] || 0}개`)); hs(p, S.buy[i], it.n + ' 구매', () => buyItem(it)); });
@@ -358,17 +359,20 @@ function buyItem(it) {
     m.remove(); await save({ points: me.points - it.p, ['items/' + it.k]: (me.items[it.k] || 0) + 1 }); SFX.pick(); toast(`${it.n}을(를) 샀어요.`); shop(1);
   });
 }
+const eggTier = i => EGGS[i].odds[0][0];
+const left = i => DRAGONS.filter(d => d.tier === eggTier(i) && !owned(d.id)); // 아직 없는 드래곤만 뽑힘
 function buyEgg(i) {
   const E = EGGS[i];
   if (E.need != null && !admin) { const all = DRAGONS.filter(d => d.tier === E.need), got = all.filter(d => owned(d.id)).length; if (got < all.length) return toast(`${TIERS[E.need].n} 드래곤 ${all.length}마리를 모두 모아야 ${E.n}을 살 수 있어요. (지금 ${got}/${all.length})`); }
+  if (!admin && !left(i).length) return toast(`${TIERS[eggTier(i)].n} 드래곤을 모두 모았어요. 더 뽑을 드래곤이 없어요.`);
   const P = UI.pop, dy = P.dy[i], p = pic('pop' + i, P.w, P.h, 'pic2');
   const pts = place(p, [P.pts[0], P.pts[1] + dy, P.pts[2], P.pts[3] + dy], el('div', 'poppts' + (me.points < EGGS[i].p ? ' low' : ''), fmt(me.points) + 'P'));
   const m = modal(p, 'popm');
   hs(p, [P.no[0], P.no[1] + dy, P.no[2], P.no[3] + dy], '취소', () => m.remove());
   hs(p, [P.yes[0], P.yes[1] + dy, P.yes[2], P.yes[3] + dy], '구매', async () => {
     const egg = EGGS[i]; if (me.points < egg.p) { pts.classList.add('shake'); return toast('포인트가 부족해요.'); }
-    let r = Math.random(), tier = egg.odds[egg.odds.length - 1][0]; for (const [t, pr] of egg.odds) { if (r < pr) { tier = t; break; } r -= pr; }
-    const pool = DRAGONS.filter(d => d.tier === tier), d = pool[Math.floor(Math.random() * pool.length)];
+    let pool = left(i); if (!pool.length) { if (!admin) { m.remove(); return toast('더 뽑을 드래곤이 없어요.'); } pool = DRAGONS.filter(d => d.tier === eggTier(i)); }
+    const d = pool[Math.floor(Math.random() * pool.length)];
     const isNew = !(me.dragons && me.dragons[d.id]), refund = isNew ? 0 : Math.floor(egg.p * REFUND);
     const patch = { points: me.points - egg.p + refund }; if (isNew) patch['dragons/' + d.id] = Date.now();
     m.remove(); await save(patch); refreshPts(); hatch(i, d.id, isNew, refund);
