@@ -434,7 +434,7 @@ export class Story extends Base {
         if (this.kills >= this.quota) { if (this.round % 5 === 0) { if (this.kills < 9999) { this.kills = 99999; this.later(50, () => this.addBoss()); } } else if (!this.E.some(e => !e.dead && e.y > 0)) this.roundClear(); }
       } else if (this.T % 180 === 0 && this.boss.y > 150 && this.si < 5) this.addE('grunt', rnd(40, W - 40), -30);
     }
-    const orb = this.D.w.orb, m = TIERS[this.D.tier].m;
+    const orb = this.D.w.orb, m = TIERS[this.D.tier].m * (this.D.am || 1);
     if (orb && this.alive) for (let i = 0; i < orb.n; i++) { const a = this.T * .06 + i / orb.n * TAU, x = P.x + Math.cos(a) * 58 * this.ts, y = P.y + Math.sin(a) * 58 * this.ts;
       for (const e of this.E) if (!e.dead && (e.x - x) ** 2 + (e.y - y) ** 2 < (e.r + 12) ** 2) this.hitE(e, .15 * m);
       this.eb = this.eb.filter(b => { if ((b.x - x) ** 2 + (b.y - y) ** 2 < 15 * 15) { this.fx.part(b.x, b.y, this.D.c1, 2, 1, 14, 2.5); return false; } return true; }); }

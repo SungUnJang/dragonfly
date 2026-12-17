@@ -61,7 +61,7 @@ export class FX {
 
 /* ---------- 탄 ---------- */
 export function volley(D, x, y, dir, lv, rng, owner, idp, mult = 1) {
-  const w = D.w, m = TIERS[D.tier].pm * mult, n = w.n + (lv - 1), out = [];
+  const w = D.w, m = TIERS[D.tier].pm * (D.am || 1) * mult, n = w.n + (lv - 1), out = [];
   for (let i = 0; i < n; i++) {
     const o = i - (n - 1) / 2;
     let a = w.flame ? (rng() - .5) * w.sp * 2 : (w.sp || 0) * o;
@@ -123,7 +123,7 @@ export function drawEB(c, b, tint) {
 /* ---------- 필살기 ---------- */
 // W(world) 인터페이스: targets(o) hurt(o,x,y,r,amt,once,opt) clearB(o,fn) freeze(o,f) pull(o,x,y,R,s) inv(o,f) clone(o,f) spawn(o,list) pos(o) fx pvp
 function makeSpecial(type, o, Wd, D, rng) {
-  const m = Wd.pvp ? TIERS[D.tier].pm : TIERS[D.tier].m * (Wd.spMul || 1), t = D.tier, P = Wd.pos(o), dir = P.dir, fx = Wd.fx;
+  const m = (Wd.pvp ? TIERS[D.tier].pm : TIERS[D.tier].m * (Wd.spMul || 1)) * (D.am || 1), t = D.tier, P = Wd.pos(o), dir = P.dir, fx = Wd.fx;
   switch (type) {
     case 'nova': { const x = P.x, y = P.y, hit = new Set(); fx.glow(x, y, D.c1, 160, 20);
       return { life: 64, r: 10, u() { this.r += 16; Wd.hurt(o, x, y, this.r, 22 * m, hit); Wd.clearB(o, b => (b.x - x) ** 2 + (b.y - y) ** 2 < this.r * this.r); },

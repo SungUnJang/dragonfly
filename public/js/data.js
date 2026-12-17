@@ -61,8 +61,15 @@ export const DRAGONS = RAW.map((r, id) => ({
   id, name: r[0], tier: r[1], c1: r[2], c2: r[3], w: r[4], sp: r[5], an: r[6], sn: r[7], desc: r[8],
   spd: r[9].spd, hp: r[9].hp + (r[1] > 0 ? 1 : 0), // 레어 이상 체력 +1
   // 화면에 그릴 너비 (초월·유일은 날개가 넓어서 크게)
-  dw: r[1] === 5 ? 200 : r[1] === 4 ? 176 : [92, 100, 110, 124][r[1]]
+  dw: r[1] === 5 ? 200 : r[1] === 4 ? 176 : [92, 100, 110, 124][r[1]],
+  am: 1 // 드래곤별 공격력 조정 (아래 TUNE)
 }));
+// 드래곤별 밸런스 조정: 이름: { am: 공격력 배율, hp: 체력 }
+const TUNE = {
+  '공허의 여섯날개': { am: .8 }, '성운의 천칭룡': { am: .75 },
+  '시초의 잠자리': { am: 1.05 }, '창공의 새벽룡': { am: 1.05 },
+  '만유의 유일룡': { atk: 1200, hp: 9 }
+};
 
 // 스토리 모드: 모든 드래곤은 처음엔 한 발씩 쏘고, 버프로 강해져요.
 // 같은 등급이면 비슷한 힘(±15%), 등급이 오를수록 크게 강해져요.
@@ -72,8 +79,10 @@ export function storyGun(d) {
   const w = d.w, rs = Math.max(6, Math.min(16, w.r));
   let v = 1 + Math.max(-.15, Math.min(.15, (w.d * w.n * 10 / w.r - 1.6) * .08));
   if (w.flame || w.li) v *= 1.25; if (w.pr) v *= .88; if (w.ho) v *= .9; if (w.ex) v *= .9;
-  return { rate: rs, dmg: 10 * v * rs / 60 * TIERS[d.tier].m };
+  return { rate: rs, dmg: 10 * v * rs / 60 * TIERS[d.tier].m * d.am };
 }
+for (const d of DRAGONS) { const t = TUNE[d.name]; if (!t) continue; if (t.hp) d.hp = t.hp; if (t.am) d.am = t.am;
+  if (t.atk) d.am = t.atk / (storyGun(d).dmg * 60 / storyGun(d).rate * 10); }
 export function dragonStats(d) {
   const g = storyGun(d);
   return { atk: Math.round(g.dmg * 60 / g.rate * 10), rate: +(60 / g.rate).toFixed(1), spd: d.spd, hp: d.hp };
