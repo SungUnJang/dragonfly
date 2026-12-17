@@ -10,18 +10,34 @@
     "leader": {
       ".read": "auth != null",
       "story": {
-        ".indexOn": ["v"],
-        "$uid": { ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')" }
+        ".indexOn": [
+          "v"
+        ],
+        "$uid": {
+          ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')"
+        }
       },
       "pvp": {
-        ".indexOn": ["r"],
-        "$uid": { ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')" }
+        ".indexOn": [
+          "r"
+        ],
+        "$uid": {
+          ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')"
+        }
       }
     },
     "rooms": {
       ".read": "auth != null",
-      ".indexOn": ["st"],
-      "$rid": { ".write": "auth != null" }
+      ".indexOn": [
+        "st"
+      ],
+      "$rid": {
+        ".write": "auth != null"
+      }
+    },
+    "notice": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email == 'u61646d696e@dragonfly.game'"
     }
   }
 }
