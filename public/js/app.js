@@ -22,6 +22,16 @@ function fit() {
 }
 function sizePic(p) { const bw = box.clientWidth, bh = box.clientHeight, r = +p.dataset.r; let w = bw, h = w / r; if (h > bh) { h = bh; w = h * r; } p.style.width = w + 'px'; p.style.height = h + 'px'; }
 addEventListener('resize', fit);
+// 휴대폰: 처음 화면을 누르면 주소창·하단 버튼 없이 전체 화면으로 전환
+const mobile = matchMedia('(pointer: coarse)').matches;
+function goFull() {
+  const d = document, e = d.documentElement;
+  if (!mobile || d.fullscreenElement || d.webkitFullscreenElement || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return;
+  const rq = e.requestFullscreen || e.webkitRequestFullscreen; if (!rq) return;
+  try { const r = rq.call(e, { navigationUI: 'hide' }); r && r.then && r.then(() => { try { screen.orientation.lock('portrait').catch(() => {}); } catch (_) {} }).catch(() => {}); } catch (_) {}
+}
+addEventListener('pointerup', goFull, true); addEventListener('touchend', goFull, true);
+addEventListener('fullscreenchange', () => setTimeout(fit, 100));
 function pic(img, w, h, cls = 'pic') { const p = el('div', cls); p.dataset.r = w / h; p._w = w; p._h = h; p.style.backgroundImage = `url(assets/ui/${img}.webp)`; if (cls !== 'pic') p.style.aspectRatio = `${w}/${h}`; return p; }
 function place(p, r, node) { const [x0, y0, x1, y1] = r; Object.assign(node.style, { left: x0 / p._w * 100 + '%', top: y0 / p._h * 100 + '%', width: (x1 - x0) / p._w * 100 + '%', height: (y1 - y0) / p._h * 100 + '%' }); p.append(node); return node; }
 function hs(p, r, label, fn) { const b = place(p, r, el('button', 'hs')); b.setAttribute('aria-label', label); b.onclick = e => { SFX.unlock(); SFX.tone(700, .05, 'triangle', .03); fn(e); }; return b; }
@@ -189,14 +199,15 @@ async function startStory(stage, id, used) {
 }
 // 쓰러지면 10초 안에 부활의 영약을 쓸 수 있어요
 function deathCountdown(s, g) {
-  const have = me.items.revive || 0;
-  const m = el('div', 'result on death', `<h2>쓰러졌어요!</h2><div class="cd">10</div><p>${have ? '부활의 영약을 쓰면 체력 1로 이어서 할 수 있어요.' : '부활의 영약이 없어요. 상점 아이템에서 살 수 있어요.'}</p><div class="rbtns"><button class="btn big" data-a="rev" ${have ? '' : 'disabled'}><img src="assets/ui/item_revive.webp" alt="">부활의 영약 사용<small>보유 ${have}개</small></button><button class="btn ghost" data-a="end">끝내기</button></div>`);
+  const have = me.items.revive || 0, can = have > 0 && !g._revived;
+  const msg = g._revived ? '부활의 영약은 한 판에 한 번만 쓸 수 있어요.' : have ? '부활의 영약을 쓰면 체력 1로 이어서 할 수 있어요.' : '부활의 영약이 없어요. 상점 아이템에서 살 수 있어요.';
+  const m = el('div', 'result on death', `<h2>쓰러졌어요!</h2><div class="cd">10</div><p>${msg}</p><div class="rbtns"><button class="btn big" data-a="rev" ${can ? '' : 'disabled'}><img src="assets/ui/item_revive.webp" alt="">부활의 영약 사용<small>보유 ${have}개</small></button><button class="btn ghost" data-a="end">끝내기</button></div>`);
   s.append(m); let n = 10, done = false;
   const end = () => { if (done) return; done = true; clearInterval(iv); m.remove(); g.finish(); };
   const iv = setInterval(() => { n--; m.querySelector('.cd').textContent = n; SFX.tone(440, .08, 'square', .03); if (n <= 0) end(); }, 1000);
   m.onclick = async e => { const b = e.target.closest('[data-a]'); if (!b || done) return;
     if (b.dataset.a === 'end') return end();
-    if (b.dataset.a === 'rev' && (me.items.revive || 0) > 0) { done = true; clearInterval(iv); m.remove(); await save({ 'items/revive': me.items.revive - 1 }); g.revive(); } };
+    if (b.dataset.a === 'rev' && (me.items.revive || 0) > 0 && !g._revived) { done = true; g._revived = true; clearInterval(iv); m.remove(); await save({ 'items/revive': me.items.revive - 1 }); g.revive(); } };
 }
 async function storyEnd(s, stage, start, id, r, used) {
   if (s._ended) return; s._ended = true;
