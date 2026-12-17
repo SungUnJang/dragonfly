@@ -253,3 +253,15 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .ritems{margin:0 .9em;color:#24521f}.ritems .ichk small{color:#7a6a4a}
 .rstart{justify-content:center}.rstart .btn{flex:1}
 .soon{position:absolute;display:flex;align-items:flex-end;justify-content:flex-end;padding:0 .5em .2em 0;pointer-events:none;background:#0008;border-radius:.6em;color:#ffd86b;font-size:.75em}
+.eglock{position:absolute;display:flex;align-items:center;justify-content:center;gap:.3em;background:#000c;border-radius:.6em;color:#ffd86b;font-size:.8em;pointer-events:none;border:2px solid #7a5a2a}
+.eglock svg{width:1.1em;height:1.1em}
+.itemown{position:absolute;display:flex;align-items:center;justify-content:center;color:#ffe9b8;font-size:.85em;pointer-events:none;text-shadow:0 1px 2px #000}
+.buyit{width:86%;display:flex;flex-direction:column;align-items:center;gap:.3em}
+.buyit img{width:40%;aspect-ratio:1;object-fit:cover;border-radius:1em}
+.buyit h3{margin:0;font-weight:400;color:#ffe27a;font-size:1.4em}.buyit p{margin:0}.buyit .gold{color:#ffd86b;font-weight:400}.buyit .low{color:#ff8fa8;font-weight:400}
+.ichk img{width:1.8em;height:1.8em;border-radius:.4em;object-fit:cover}
+.death .cd{font-size:4.5em;color:#ffd86b;line-height:1;text-shadow:0 .06em 0 #3a2a0c}
+.death .btn img{width:1.6em;height:1.6em;border-radius:.3em;vertical-align:middle;margin-right:.3em;object-fit:cover}
+.death .btn small{display:block;font-size:.6em}
+.result .rl{display:inline-block;min-width:5em;color:#cfd;font-size:.85em}
+.pic2.ipopw{width:80%}

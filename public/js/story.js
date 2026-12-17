@@ -195,7 +195,7 @@ export class Story extends Base {
     this.pl.mhp = this.pl.hp; this.gauge = it.charge ? 100 : 20;
     this.pb = []; this.eb = []; this.E = []; this.items = []; this.hz = []; this.score = 0; this.round = 0; this.cleared = 0;
     this.boss = null; this.state = 'rest'; this.restT = 40; this.frozen = 0; this.dark = 0; this.wind = null; this.gimT = 300; this.spMul = 1;
-    cv.onpointerdown = e => { if (this.state === 'end') return; this.pd = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} };
+    cv.onpointerdown = e => { if (!this.alive) return; this.pd = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} };
     cv.onpointermove = e => { if (!this.pd) return; const r = cv.getBoundingClientRect(), k = W / r.width * 1.2; this.drag.dx += (e.clientX - this.pd.x) * k; this.drag.dy += (e.clientY - this.pd.y) * k; this.pd = { x: e.clientX, y: e.clientY }; };
     cv.onpointerup = cv.onpointercancel = () => { this.pd = null; };
   }
@@ -214,7 +214,7 @@ export class Story extends Base {
   inv(o, f) { this.pl.inv = Math.max(this.pl.inv, f); }
   clone(o, f) { this.pl.clone = f; }
   spawn(o, l) { this.pb.push(...l); }
-  special() { if (this.state === 'end' || this.paused || this.gauge < 100) return; this.gauge = 0; this.spMul = (1 + .12 * this.bf.atk) * 1.4; castSpecials(this.D.sp, 'me', this, this.D, Math.random, this.o.cutin); }
+  special() { if (!this.alive || this.paused || this.gauge < 100) return; this.gauge = 0; this.spMul = (1 + .12 * this.bf.atk) * 1.4; castSpecials(this.D.sp, 'me', this, this.D, Math.random, this.o.cutin); }
 
   /* ---- 라운드 진행 ---- */
   nextRound() {
@@ -386,17 +386,21 @@ export class Story extends Base {
     e.dead = 1; const big = e.boss || e.type === 'tank'; this.score += Math.round(e.sc * (1 + this.g * .04)); this.gauge = Math.min(100, this.gauge + e.g); this.kills++;
     this.fx.part(e.x, e.y, this.P.acc, big ? 50 : 14, big ? 7 : 3.5, big ? 50 : 26, big ? 6 : 3.2); this.fx.ring(e.x, e.y, this.P.eb, e.r * 2.2, 20); this.fx.glow(e.x, e.y, this.P.eb, e.r * 2, 12); SFX.boom(big);
     if (e.type === 'splitter') for (let i = -1; i <= 1; i++) this.addE('mini', e.x + i * 18, e.y, { vy: 2.8 + Math.abs(i) * .3 });
-    if (e.boss) { this.boss = null; this.shake = 26; this.flash = 14; this.eb = []; this.hz = []; for (let i = 0; i < 10; i++) this.drop(e.x + rnd(-80, 80), e.y + rnd(-50, 50), 'gem'); this.drop(e.x, e.y, 'heart'); this.later(60, () => this.roundClear()); return; }
+    if (e.boss) { this.boss = null; this.shake = 26; this.flash = 14; this.eb = []; this.hz = []; for (let i = 0; i < 10; i++) this.drop(e.x + rnd(-80, 80), e.y + rnd(-50, 50), 'gem'); this.drop(e.x - 24, e.y, 'heart'); this.drop(e.x + 24, e.y, 'heart'); this.later(60, () => this.roundClear()); return; }
     // 강화 오브: 일반 적 2.8%, 단단한 적(tank) 24%, 분열된 꼬마 0.4% · 체력 회복은 보스를 잡을 때만
     const r = Math.random(), rate = e.type === 'tank' ? .24 : e.type === 'mini' ? .004 : .028;
     if (r < rate) this.drop(e.x, e.y, 'orb'); else if (r < .34) this.drop(e.x, e.y, 'gem');
   }
   drop(x, y, k) { this.items.push({ x, y, k, vy: -1.5, t: 0 }); }
   chain(from, n, dmg) { let cur = from; const hit = new Set([from]); for (let i = 0; i < n; i++) { let b = null, bd = 160 * 160; for (const e of this.E) { if (e.dead || hit.has(e)) continue; const d = d2(cur, e); if (d < bd) { bd = d; b = e; } } if (!b) break; this.fx.bolt(cur.x, cur.y, b.x, b.y, '#dfe6ff', 8); this.hitE(b, dmg * .8); hit.add(b); cur = b; } }
+  get alive() { return this.state !== 'end' && this.state !== 'dead'; }
+  // 부활의 영약: 체력 1로 되살아나 잠깐 무적으로 이어서 진행
+  revive() { const P = this.pl; P.hp = 1; P.inv = 200; this.state = this.prev === 'rest' ? 'rest' : 'wave'; this.eb = []; this.hz = []; this.paused = false; this.fx.ring(P.x, P.y, '#ffe27a', 160, 30, 8); this.fx.part(P.x, P.y, '#ffe27a', 40, 6, 40, 4); this.flash = 12; this.pop = { t: '부활!', c: '#ffe27a', l: 70 }; SFX.sp(); }
+  finish() { this.state = 'end'; this.paused = false; this.o.onEnd({ cleared: this.cleared, score: this.score, done: false }); }
   hurtMe() {
-    const P = this.pl; if (P.inv > 0 || this.state === 'end') return;
-    P.hp--; P.inv = 110; this.shake = 14; if (this.bf.multi > 0) { this.bf.multi--; this.pop = { t: `탄수 Lv.${this.bf.multi + 1} → ${this.bf.multi}`, c: '#f5b82e', l: 60 }; } this.flash = 6; this.fx.part(P.x, P.y, this.D.c1, 20, 4, 30, 3.5); SFX.hurt(); this.eb = this.eb.filter(b => d2(b, P) > 120 * 120);
-    if (P.hp <= 0) { this.state = 'end'; this.fx.part(P.x, P.y, this.D.c1, 60, 6, 60, 5); SFX.boom(true); setTimeout(() => this.o.onEnd({ cleared: this.cleared, score: this.score, done: false }), 1500); }
+    const P = this.pl; if (P.inv > 0 || !this.alive) return;
+    P.hp--; P.inv = 110; this.shake = 14; this.flash = 6; this.fx.part(P.x, P.y, this.D.c1, 20, 4, 30, 3.5); SFX.hurt(); this.eb = this.eb.filter(b => d2(b, P) > 120 * 120);
+    if (P.hp <= 0) { this.prev = this.state; this.state = 'dead'; this.fx.part(P.x, P.y, this.D.c1, 60, 6, 60, 5); SFX.boom(true); setTimeout(() => { if (this.state !== 'dead') return; this.paused = true; this.o.onDeath ? this.o.onDeath() : this.finish(); }, 1000); }
   }
   // 한 발 기본 + 버프(탄수·여러 갈래·피해·속도). 큰 용일수록 탄이 크고 넓게 퍼져요.
   fire() {
@@ -413,7 +417,7 @@ export class Story extends Base {
     const P = this.pl; if (this.banner && --this.banner.l <= 0) this.banner = null; if (this.pop && --this.pop.l <= 0) this.pop = null;
     if (this.frozen > 0) this.frozen--; if (this.dark > 0) this.dark--; if (this.wind && --this.wind.t <= 0) this.wind = null;
     if (this.state === 'rest') { if (--this.restT <= 0) this.nextRound(); }
-    if (this.state !== 'end') {
+    if (this.alive) {
       const { mx, my } = this.moveVec(), sp = this.D.spd * (P.slow > 0 ? .5 : 1), ox = P.x;
       if (this.si === 3) { P.vx = P.vx * .93 + (mx * sp * .07) + this.drag.dx * .1; P.vy = P.vy * .93 + (my * sp * .07) + this.drag.dy * .1; P.x += P.vx + this.drag.dx * .5; P.y += P.vy + this.drag.dy * .5; }
       else { P.x += mx * sp + this.drag.dx; P.y += my * sp + this.drag.dy; }
@@ -431,7 +435,7 @@ export class Story extends Base {
       } else if (this.T % 180 === 0 && this.boss.y > 150 && this.si < 5) this.addE('grunt', rnd(40, W - 40), -30);
     }
     const orb = this.D.w.orb, m = TIERS[this.D.tier].m;
-    if (orb && this.state !== 'end') for (let i = 0; i < orb.n; i++) { const a = this.T * .06 + i / orb.n * TAU, x = P.x + Math.cos(a) * 58 * this.ts, y = P.y + Math.sin(a) * 58 * this.ts;
+    if (orb && this.alive) for (let i = 0; i < orb.n; i++) { const a = this.T * .06 + i / orb.n * TAU, x = P.x + Math.cos(a) * 58 * this.ts, y = P.y + Math.sin(a) * 58 * this.ts;
       for (const e of this.E) if (!e.dead && (e.x - x) ** 2 + (e.y - y) ** 2 < (e.r + 12) ** 2) this.hitE(e, .15 * m);
       this.eb = this.eb.filter(b => { if ((b.x - x) ** 2 + (b.y - y) ** 2 < 15 * 15) { this.fx.part(b.x, b.y, this.D.c1, 2, 1, 14, 2.5); return false; } return true; }); }
     const tg = this.targets();
@@ -451,7 +455,7 @@ export class Story extends Base {
     for (const e of this.E) {
       if (e.dead) continue; const f = this.frozen > 0 ? 0 : e.slow > 0 ? (e.slow--, .45) : 1; if (f) this.upE(e, f); if (e.fl > 0) e.fl--;
       if (!e.boss && (e.y > H + 60 || (e.type !== 'bomber' && (e.x < -140 || e.x > W + 140)))) { e.dead = 1; continue; }
-      if (this.state !== 'end' && d2(e, P) < (e.r + 12) ** 2) { this.hurtMe(); if (!e.boss) this.hitE(e, 6 * this.gun.dmg); }
+      if (this.alive && d2(e, P) < (e.r + 12) ** 2) { this.hurtMe(); if (!e.boss) this.hitE(e, 6 * this.gun.dmg); }
     }
     this.E = this.E.filter(e => !e.dead);
     // 적 탄: 휘는 탄(av), 가속탄(ac), 분열탄(st2), 유도탄(ho)
@@ -463,7 +467,7 @@ export class Story extends Base {
       b.x += (b.vx + wx) * fz; b.y += b.vy * fz;
       if (b.st2 && (b.t2 = (b.t2 || 0) + fz) >= b.st2) { b.dead = 1; for (let i = 0; i < b.sn; i++) this.eshot(b.x, b.y, i / b.sn * TAU + rnd(0, .5), this.es * .75, { r: 5 }); this.fx.glow(b.x, b.y, this.P.eb, 30, 8); continue; }
       if (b.k === 'bomb' && ++b.t > 55) { b.dead = 1; for (let i = 0; i < 8; i++) this.eshot(b.x, b.y, i / 8 * TAU, this.es * .8); this.fx.glow(b.x, b.y, this.P.eb, 40, 10); continue; }
-      if (this.state !== 'end' && !b.dead && d2(b, P) < (b.r * .8 + 5) ** 2) { b.dead = 1; this.hurtMe(); }
+      if (this.alive && !b.dead && d2(b, P) < (b.r * .8 + 5) ** 2) { b.dead = 1; this.hurtMe(); }
     }
     this.eb = this.eb.filter(b => !b.dead && b.y < H + 30 && b.y > -60 && b.x > -40 && b.x < W + 40);
     for (const z of this.hz) {
@@ -473,12 +477,12 @@ export class Story extends Base {
       else if (z.k === 'puddle') { z.y += z.vy; if (d2(z, P) < (z.r * .8) ** 2) { P.slow = 60; this.hurtMe(); } z.done = z.y > H + 60; }
       else if (z.k === 'hand') { if (z.t > z.warn && z.t < z.warn + z.act && d2(z, P) < (z.r + 8) ** 2) this.hurtMe(); z.done = z.t >= z.warn + z.act; }
       else if (z.k === 'icicle') { if (z.t === z.warn) this.eb.push({ x: z.x, y: -20, vx: 0, vy: 11 + this.si, r: 8, k: 'ice' }); z.done = z.t >= z.warn; }
-      else if (z.k === 'well') { const dx = z.x - P.x, dy = z.y - P.y, d = Math.hypot(dx, dy); if (d < 320 && d > 6 && this.state !== 'end') { P.x += dx / d * 1.3; P.y += dy / d * 1.3; } if (d < 26) this.hurtMe(); z.done = z.t >= z.life; }
+      else if (z.k === 'well') { const dx = z.x - P.x, dy = z.y - P.y, d = Math.hypot(dx, dy); if (d < 320 && d > 6 && this.alive) { P.x += dx / d * 1.3; P.y += dy / d * 1.3; } if (d < 26) this.hurtMe(); z.done = z.t >= z.life; }
     }
     this.hz = this.hz.filter(z => !z.done);
     let picked = null;
     for (const it of this.items) { it.t++; it.vy = Math.min(it.vy + .06, 1.8); it.y += it.vy;
-      if (this.state !== 'end') { const d = d2(it, P); if (d < 120 * 120) { const a = Math.atan2(P.y - it.y, P.x - it.x); it.x += Math.cos(a) * 6; it.y += Math.sin(a) * 6; }
+      if (this.alive) { const d = d2(it, P); if (d < 120 * 120) { const a = Math.atan2(P.y - it.y, P.x - it.x); it.x += Math.cos(a) * 6; it.y += Math.sin(a) * 6; }
         if (d < 34 * 34) { it.dead = 1;
           if (it.k === 'gem') { this.score += 50; this.gauge = Math.min(100, this.gauge + 1); SFX.tone(1320, .06, 'sine', .025); }
           else if (it.k === 'heart') { if (P.hp < P.mhp) { P.hp++; this.pop = { t: '체력 회복', c: '#5cc96a', l: 60 }; } else this.score += 300; SFX.pick(); }
@@ -499,7 +503,7 @@ export class Story extends Base {
     for (const e of this.E) e.boss ? this.drawBoss(c, e) : this.drawEnemy(c, e);
     for (const s of this.sx) s.d && s.d(c);
     for (const b of this.pb) drawBullet(c, b);
-    if (this.state !== 'end' || P.hp > 0) {
+    if (P.hp > 0) {
       const orb = this.D.w.orb; if (orb) for (let i = 0; i < orb.n; i++) { const a = this.T * .06 + i / orb.n * TAU; drawBullet(c, { x: P.x + Math.cos(a) * 58 * this.ts, y: P.y + Math.sin(a) * 58 * this.ts, vx: 0, vy: -1, r: 9 * this.ts, st: orb.st, c1: i % 2 && orb.st === 'sun' ? '#8fd0ff' : this.D.c1, c2: this.D.c2, a: this.T * .1, age: this.T, ph: 0, li: 1, ml: 1 }); }
       if (P.clone > 0) for (const ox of [-72, 72]) drawDragon(c, this.D.id, P.x + ox, P.y + 26, this.D.dw * .6, this.ms + 200, 0, .45);
       c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(P.x + 22, P.y + 40, this.D.dw * .28, 11, 0, 0, TAU); c.fill();
