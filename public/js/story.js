@@ -246,7 +246,7 @@ export class Story extends Base {
   /* ---- 라운드 진행 ---- */
   nextRound() {
     this.round++; const r = this.round, boss = r % 5 === 0;
-    this.kills = 0; this.quota = boss ? 10 + this.lv * 2 + r * .4 | 0 : 18 + Math.floor(r * 1.25) + this.lv * 2; this.spawnT = 40; this.state = 'wave';
+    this.kills = 0; this.quota = boss ? 10 + this.lv * 2 + r * .4 | 0 : 18 + Math.floor(r * 1.25) + this.lv * 2; if (this.ch && !boss) this.quota = Math.round(this.quota * 1.5); this.spawnT = 40; this.state = 'wave';
     this.banner = { t: `${this.S}-${r}`, s: r === this.R ? '최종 보스 라운드' : boss ? `중간 보스 라운드 ${['I', 'II', 'III'][r / 5 - 1]}` : this.st.n, l: 110 };
     SFX.tone(660, .15, 'square', .04, 990);
   }
@@ -288,7 +288,7 @@ export class Story extends Base {
       case 'mini': e.vy = 2.8; break;
       case 'bomber': e.side = x < W / 2 ? 1 : -1; e.vx = 2.4 * e.side; e.y = rnd(90, 260); e.rt = 64 / this.rm; break;
     }
-    if (this.ch && type === 'grunt' && Math.random() < .65) e.quiet = 1; // 챌린저스: 졸개 대부분은 쏘지 않아요
+    if (this.ch && type === 'grunt') { e.quiet = 1; if (Math.random() < .5) e.bm = rnd(40, 120); } // 챌린저스: UFO 절반이 일직선 레이저를 쏴요
     e.mhp = e.hp; this.E.push(e); return e;
   }
   // 편대: 라운드가 오를수록 다양하고 촘촘하게
@@ -341,6 +341,7 @@ export class Story extends Base {
     const es = this.es; e.t += f; e.ft += f;
     switch (e.type) {
       case 'grunt':
+        if (e.bm !== undefined && e.y > 50 && e.y < H * .5) { e.bm -= f; if (e.bm <= 0 && !e.bw) { e.bw = 30; } if (e.bw > 0 && (e.bw -= f) <= 0) { e.bw = 0; e.bm = rnd(150, 230) / this.rm; for (let i = 0; i < 4; i++) this.later(i * 3, () => !e.dead && this.eb.push({ x: e.x, y: e.y + 16, vx: 0, vy: 12, r: 5, k: 'beam' })); SFX.tone(1500, .08, 'square', .02, 900); } }
         if (e.mv === 'sweep') { e.x += e.vx * f; e.y += e.vy * f; e.vy += .012 * f; }
         else if (e.mv === 'line') e.y += e.vy * f;
         else if (e.mv === 'zig') { e.y += e.vy * f; e.x = e.x0 + e.zz * 70 * Math.sin(e.t * .05); }
@@ -461,7 +462,7 @@ export class Story extends Base {
     const rocks = []; for (let x = -10; x < W + 20; x += rnd(18, 28)) { const metal = Math.random() < .22; rocks.push({ x, y: rnd(-5, 5), r: metal ? rnd(9, 13) : rnd(11, 19), a: rnd(0, TAU), n: 6 + (Math.random() * 4 | 0), m: metal, c: ['#4a4f6e', '#5a5470', '#3e4560', '#62607a'][Math.random() * 4 | 0], sp: rnd(-.03, .03), k: [...Array(10)].map(() => rnd(.78, 1.08)) }); }
     this.hz.push({ k: 'bar', y: -40 + y0, h: 30, vy, gaps, mv, ph: rnd(0, TAU), t: 0, rocks });
   }
-  // 우주 잔해 벽: 다치지는 않지만 통과할 수 없어요 (틈으로만 지나가요)
+  // 우주 잔해 벽: 통과할 수 없고 부딪히면 다쳐요 (틈으로만 지나가요)
   solid() {
     const P = this.pl, pad = 14;
     for (const z of this.hz) {
@@ -471,8 +472,7 @@ export class Story extends Base {
       if (z.side === 0 || (g && z.side !== undefined)) { // 틈 안: 옆으로는 못 나가요
         const ng = g || z.gaps.reduce((b, q) => Math.abs(q.x - P.x) < Math.abs(b.x - P.x) ? q : b), lim = Math.max(0, ng.w / 2 - pad);
         P.x = clamp(P.x, ng.x - lim, ng.x + lim); z.side = 0;
-      } else if (z.side === -1) P.y = top; // 위에서 막힘
-      else P.y = Math.min(H - 70, bot); // 아래에서 막히거나 내려오는 벽에 밀림
+      } else { if (z.side === -1) P.y = top; else P.y = Math.min(H - 70, bot); this.hurtMe(); } // 막히고 다쳐요
     }
   }
   inBar(z, x, y, pad) { if (Math.abs(y - z.y) > z.h / 2 + pad) return false; for (const g of z.gaps) if (Math.abs(x - g.x) < g.w / 2 - pad) return false; return true; }
@@ -526,7 +526,7 @@ export class Story extends Base {
     if (this.state === 'wave') {
       this.gimmick(); if (this.ch && this.round >= 2) this.laser();
       if (!this.boss) {
-        if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20) + (this.ch ? 22 : 0); }
+        if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20); if (this.ch) this.spawnT = Math.round(this.spawnT / 1.5); }
         if (this.kills >= this.quota) { if (this.round % 5 === 0) { if (this.kills < 9999) { this.kills = 99999; this.later(50, () => this.addBoss()); } } else if (!this.E.some(e => !e.dead && e.y > 0)) this.roundClear(); }
       } else if (this.T % 180 === 0 && this.boss.y > 150 && this.si < 5) this.addE('grunt', rnd(40, W - 40), -30);
     }
@@ -622,6 +622,7 @@ export class Story extends Base {
   drawEB(c, b, tint) {
     if (b.k === 'rock') { c.fillStyle = '#6a5040'; c.strokeStyle = OL; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#a8805a'; c.beginPath(); c.arc(b.x - b.r * .3, b.y - b.r * .3, b.r * .4, 0, TAU); c.fill(); return; }
     if (b.k === 'ice' || b.k === 'shard') { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx) - Math.PI / 2); const r = b.k === 'ice' ? 1.2 : .9; c.fillStyle = b.k === 'ice' ? '#e6f6ff' : tint; c.strokeStyle = '#000a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 18 * r); c.lineTo(6 * r, -8 * r); c.lineTo(0, -12 * r); c.lineTo(-6 * r, -8 * r); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillRect(-1, -6 * r, 2, 14 * r); c.restore(); return; }
+    if (b.k === 'beam') { c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(127,224,255,.55)'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(b.x, b.y - 34); c.lineTo(b.x, b.y + 6); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); c.restore(); return; }
     if (b.k === 'bomb') { c.fillStyle = '#222'; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.fill(); c.fillStyle = b.t % 10 < 5 ? '#ff3b3b' : '#ffd23f'; c.beginPath(); c.arc(b.x, b.y - b.r, 3.5, 0, TAU); c.fill(); return; }
     const big = b.st2 ? 1 + Math.sin(b.t2 * .4) * .15 : 1;
     c.fillStyle = '#000000aa'; c.beginPath(); c.arc(b.x, b.y, b.r * big + 4.5, 0, TAU); c.fill();
@@ -661,6 +662,7 @@ export class Story extends Base {
     drawMonster(c, kind, e, e.t, F, lx, ly, this.P);
     c.restore();
     if (e.type === 'tank') bar(c, e.x - 26, e.y - 44, 52, 4, e.hp / e.mhp, this.P.eb);
+    if (e.bw > 0) { c.strokeStyle = `rgba(255,70,90,${.35 + .45 * (Math.floor(e.bw / 4) % 2)})`; c.lineWidth = 2; c.setLineDash([8, 6]); c.beginPath(); c.moveTo(e.x, e.y + 14); c.lineTo(e.x, H); c.stroke(); c.setLineDash([]); }
     if (e.type === 'sniper' && e.aimT > 0 && e.aimT < 70 && e.t < 480) { c.strokeStyle = `rgba(255,60,60,${e.aimT / 90})`; c.lineWidth = 1.5; c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + Math.cos(e.la) * 1200, e.y + Math.sin(e.la) * 1200); c.stroke(); }
   }
   drawBoss(c, e) {
