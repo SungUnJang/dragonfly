@@ -229,7 +229,7 @@ export class Story extends Base {
   get g() { return gOf(this.S, Math.max(1, this.round)); }
   get F() { return this.ch ? chF(Math.max(1, this.round)) : hpF(this.S, Math.max(1, this.round)); }
   get es() { return 2.5 + this.lv * .36 + this.round * (this.ch ? .09 : .05); }
-  get rm() { return 1 + this.lv * .18 + this.round * (this.ch ? .04 : .028); }
+  get rm() { return this.ch ? .75 + this.round * .03 : 1 + this.lv * .18 + this.round * .028; }
   onKey(e) { if (e.code === 'KeyX' || e.code === 'KeyK') this.special(); if (e.code === 'KeyP' || e.code === 'Escape') this.o.onPause && this.o.onPause(); }
   // ---- 필살기용 world 인터페이스
   pos() { return this.pl; }
@@ -288,6 +288,7 @@ export class Story extends Base {
       case 'mini': e.vy = 2.8; break;
       case 'bomber': e.side = x < W / 2 ? 1 : -1; e.vx = 2.4 * e.side; e.y = rnd(90, 260); e.rt = 64 / this.rm; break;
     }
+    if (this.ch && type === 'grunt' && Math.random() < .65) e.quiet = 1; // 챌린저스: 졸개 대부분은 쏘지 않아요
     e.mhp = e.hp; this.E.push(e); return e;
   }
   // 편대: 라운드가 오를수록 다양하고 촘촘하게
@@ -344,11 +345,11 @@ export class Story extends Base {
         else if (e.mv === 'line') e.y += e.vy * f;
         else if (e.mv === 'zig') { e.y += e.vy * f; e.x = e.x0 + e.zz * 70 * Math.sin(e.t * .05); }
         else { e.y += e.vy * f; e.x = e.x0 + Math.sin(e.t * .05 + e.ph) * 44; }
-        if (this.si >= 1 && e.ft >= e.rt && e.y > 50 && e.y < H * .6) { e.ft = 0; this.eshot(e.x, e.y, this.aim(e), es * .9); } break;
+        if (this.si >= 1 && !e.quiet && e.ft >= e.rt && e.y > 50 && e.y < H * .6) { e.ft = 0; this.eshot(e.x, e.y, this.aim(e), es * .9); } break;
       case 'diver': if (!e.go && e.y > e.ty) { e.go = 1; const a = this.aim(e), v = 5 + this.lv * .35; e.vx = Math.cos(a) * v; e.vy = Math.sin(a) * v; if (this.si >= 3) this.eshot(e.x, e.y, a, es); } e.x += e.vx * f; e.y += e.vy * f; break;
       case 'shooter': if (e.t < 600) e.y += (e.ty - e.y) * .03 * f; else e.y += 2.5 * f; e.x += Math.sin(e.t * .02) * .7 * f; if (e.ft >= e.rt && e.t < 600 && e.y > 20) { e.ft = 0; this.shoot(e, 'shooter'); } break;
       case 'tank': e.y += e.vy * f; if (e.ft >= e.rt && e.y > 30) { e.ft = 0; this.shoot(e, 'tank'); } break;
-      case 'spinner': if (e.t < 640) e.y += (e.ty - e.y) * .03 * f; else e.y += 2 * f; if (e.ft >= e.rt && e.y > 40 && e.t < 640) { e.ft = 0; const n = 8 + this.lv * 2, alt = (e.t / e.rt | 0) % 2; for (let i = 0; i < n; i++) this.eshot(e.x, e.y, i / n * TAU + e.t * .05, es * (alt && i % 2 ? .6 : .85), this.si >= 4 ? { av: alt ? .006 : -.006 } : null); } break;
+      case 'spinner': if (e.t < 640) e.y += (e.ty - e.y) * .03 * f; else e.y += 2 * f; if (e.ft >= e.rt && e.y > 40 && e.t < 640) { e.ft = 0; const n = this.ch ? 9 : 8 + this.lv * 2, alt = (e.t / e.rt | 0) % 2; for (let i = 0; i < n; i++) this.eshot(e.x, e.y, i / n * TAU + e.t * .05, es * (alt && i % 2 ? .6 : .85), this.si >= 4 ? { av: alt ? .006 : -.006 } : null); } break;
       case 'sniper': if (e.t < 480) e.y += (e.ty - e.y) * .04 * f; else e.y += 2.4 * f; if (e.t > 50 && e.t < 480) { e.aimT += f; if (e.aimT > 70) { e.aimT = 0; for (const o of this.si >= 4 ? [-.08, 0, .08] : [0]) this.eshot(e.x, e.y, e.la + o, es * 2.4, { r: 5, k: 'shard' }); } else if (e.aimT < 36) e.la = this.aim(e); } break;
       case 'splitter': e.y += e.vy * f; e.x = e.x0 + Math.sin(e.t * .03) * 30; if (this.si >= 2 && e.ft >= e.rt && e.y > 40) { e.ft = 0; for (let i = 0; i < 6; i++) this.eshot(e.x, e.y, i / 6 * TAU, es * .7); } break;
       case 'mini': e.y += e.vy * f; e.x += clamp(this.pl.x - e.x, -1, 1) * .7 * f; break;
@@ -404,22 +405,22 @@ export class Story extends Base {
     if (e.dash) { // 돌진: 경고선 → 빠르게 돌진 → 복귀
       const d = e.dash; d.t += f;
       if (d.t < d.warn) { e.x += (d.ox - e.x) * .2; e.y += (d.oy - e.y) * .2; }
-      else { const dx = d.tx - e.x, dy = d.ty - e.y, dist = Math.hypot(dx, dy), v = fin ? 19 : 14; if (dist > v) { e.x += dx / dist * v * f; e.y += dy / dist * v * f; if (this.T % 2 === 0) this.fx.part(e.x, e.y, fin ? '#ffd23f' : '#7fe0ff', 2, 2, 18, 4); } else { if (fin && ph >= 2) for (let i = 0; i < 14; i++) this.eshot(e.x, e.y, i / 14 * TAU, es * .7, { r: 6 }); this.shake = 8; e.dash = null; e.tx = rnd(90, W - 90); e.ty = rnd(150, 300); } }
+      else { const dx = d.tx - e.x, dy = d.ty - e.y, dist = Math.hypot(dx, dy), v = fin ? 19 : 14; if (dist > v) { e.x += dx / dist * v * f; e.y += dy / dist * v * f; if (this.T % 2 === 0) this.fx.part(e.x, e.y, fin ? '#ffd23f' : '#7fe0ff', 2, 2, 18, 4); } else { if (fin && ph >= 2) for (let i = 0; i < 9; i++) this.eshot(e.x, e.y, i / 9 * TAU, es * .65, { r: 6 }); this.shake = 8; e.dash = null; e.tx = rnd(90, W - 90); e.ty = rnd(150, 300); } }
       return;
     }
     e.mt = (e.mt || 0) - f;
     if (e.mt <= 0 || Math.hypot(e.tx - e.x, e.ty - e.y) < 10) { e.tx = rnd(80, W - 80); e.ty = rnd(140, fin ? 340 : 300); e.mt = (fin ? 50 : 80) / ph; }
     e.x += (e.tx - e.x) * spd * f; e.y += (e.ty - e.y) * spd * f;
     const pat = e.pats[Math.floor(e.t / (fin ? 200 : 240)) % e.pats.length];
-    e.ph += f; const iv = { dash: 150, split: 64, galaxy: 70, barrage: 40, starfall: 9, wallb: 150 }[pat] * (ph === 3 ? .6 : ph === 2 ? .8 : 1);
-    if (fin && ph === 3 && this.T % 7 === 0) this.eshot(e.x, e.y, e.t * .11, es * .8, { r: 5 }); // 궤도 붕괴: 끊임없는 나선
+    e.ph += f; const iv = { dash: 150, split: 90, galaxy: 100, barrage: 62, starfall: 16, wallb: 170 }[pat] * (ph === 3 ? .75 : ph === 2 ? .88 : 1);
+    if (fin && ph === 3 && this.T % 14 === 0) this.eshot(e.x, e.y, e.t * .11, es * .8, { r: 5 }); // 궤도 붕괴: 끊임없는 나선
     if (e.ph < iv) return; e.ph = 0;
     const a = this.aim(e);
     switch (pat) {
       case 'dash': e.dash = { t: 0, warn: ph === 3 ? 26 : 38, ox: e.x, oy: e.y, tx: clamp(P.x, 50, W - 50), ty: clamp(P.y, 200, H - 140) }; SFX.tone(300, .3, 'sawtooth', .04, 900); break;
-      case 'split': { const n = fin ? (ph >= 2 ? 5 : 3) : 3; for (let i = 0; i < n; i++) this.eshot(e.x, e.y + 30, a + (i - (n - 1) / 2) * .38, es * .65, { r: 13, st2: 48, sn: fin ? 10 : 8 }); break; }
-      case 'galaxy': { const n = 12 + ph * 2; for (const k of [-1, 1]) for (let i = 0; i < n; i++) this.eshot(e.x, e.y, i / n * TAU + (k > 0 ? 0 : TAU / n / 2), es * .75, { av: k * .011, r: 6 }); break; }
-      case 'barrage': for (let i = 0; i < 4 + ph; i++) this.later(i * 5, () => { if (e.dead) return; const aa = this.aim(e); for (const o of [-.16, 0, .16]) this.eshot(e.x, e.y + 30, aa + o, es * 1.6, { r: 5, k: 'shard' }); }); break;
+      case 'split': { const n = fin && ph >= 2 ? 3 : 2; for (let i = 0; i < n; i++) this.eshot(e.x, e.y + 30, a + (i - (n - 1) / 2) * .5, es * .6, { r: 13, st2: 50, sn: fin ? 8 : 6 }); break; }
+      case 'galaxy': { const n = 7 + ph; for (const k of [-1, 1]) for (let i = 0; i < n; i++) this.eshot(e.x, e.y, i / n * TAU + (k > 0 ? 0 : TAU / n / 2), es * .75, { av: k * .011, r: 6 }); break; }
+      case 'barrage': for (let i = 0; i < 2 + ph; i++) this.later(i * 7, () => { if (e.dead) return; const aa = this.aim(e); for (const o of [-.14, .14]) this.eshot(e.x, e.y + 30, aa + o, es * 1.4, { r: 5, k: 'shard' }); }); break;
       case 'starfall': this.eshot(rnd(10, W - 10), -10, Math.PI / 2 + rnd(-.15, .15), es * rnd(.9, 1.5), { r: 6, k: 'shard' }); break;
       case 'wallb': this.addBar(2.6 + ph * .3, 130, 0, ph >= 2 ? 1 : 0); break;
     }
@@ -436,8 +437,8 @@ export class Story extends Base {
       case 3: { const n = 1 + Math.floor(r / 6); for (let i = 0; i < n; i++) this.hz.push({ k: 'icicle', x: i === 0 && Math.random() < .5 ? P.x : rnd(20, W - 20), t: 0, warn: 40 }); this.gimT = 190 - r * 4; break; }
       case 4: if (Math.random() < .5) this.hz.push({ k: 'col', x: rnd(30, W - 30), t: 0, warn: 48, act: 30, w: 42, c: '#ff7a1a' }); else this.hz.push({ k: 'met', x: rnd(40, W - 40), y: rnd(H * .4, H - 90), t: 0, warn: 50, r: 56 }); this.gimT = 200 - r * 5; break;
       case 5: this.hz.push({ k: 'well', x: rnd(80, W - 80), y: rnd(H * .4, H * .75), t: 0, life: 200, r: 60 }); this.gimT = 560 - r * 12; break;
-      case 7: { // 별빛 장벽: 부서지지 않는 벽이 틈 하나(또는 둘)를 남기고 내려와요
-        const k = Math.random(), sp = 2.3 + r * .14, gw = Math.max(104, 150 - r * 5);
+      case 7: { // 우주 잔해 벽: 통과할 수 없는 벽이 틈 하나(또는 둘)를 남기고 내려와요
+        const k = Math.random(), sp = 2.1 + r * .12, gw = Math.max(110, 160 - r * 5);
         if (r >= 3 && k < .25) { this.addBar(sp, gw, 0); this.addBar(sp, gw, -200); }
         else if (r >= 2 && k < .5) this.addBar(sp * .9, gw + 10, 0, 1);
         else if (r >= 5 && k < .65) this.addBar(sp, gw - 6, 0, 0, 2);
@@ -450,7 +451,22 @@ export class Story extends Base {
   addBar(vy, gw, y0 = 0, mv = 0, two = 1) {
     const gaps = []; if (two === 2) { const a = rnd(gw / 2 + 20, W / 2 - gw / 2 - 10); gaps.push({ x: a, w: gw }, { x: W - a + rnd(-20, 20), w: gw }); }
     else { const P = this.pl, x = Math.random() < .35 ? clamp(P.x + rnd(-200, 200), gw / 2 + 16, W - gw / 2 - 16) : rnd(gw / 2 + 16, W - gw / 2 - 16); gaps.push({ x, x0: x, w: gw }); }
-    this.hz.push({ k: 'bar', y: -40 + y0, h: 30, vy, gaps, mv, ph: rnd(0, TAU), t: 0 });
+    const rocks = []; for (let x = -10; x < W + 20; x += rnd(18, 28)) { const metal = Math.random() < .22; rocks.push({ x, y: rnd(-5, 5), r: metal ? rnd(9, 13) : rnd(11, 19), a: rnd(0, TAU), n: 6 + (Math.random() * 4 | 0), m: metal, c: ['#4a4f6e', '#5a5470', '#3e4560', '#62607a'][Math.random() * 4 | 0], sp: rnd(-.03, .03), k: [...Array(10)].map(() => rnd(.78, 1.08)) }); }
+    this.hz.push({ k: 'bar', y: -40 + y0, h: 30, vy, gaps, mv, ph: rnd(0, TAU), t: 0, rocks });
+  }
+  // 우주 잔해 벽: 다치지는 않지만 통과할 수 없어요 (틈으로만 지나가요)
+  solid() {
+    const P = this.pl, pad = 14;
+    for (const z of this.hz) {
+      if (z.k !== 'bar') continue; const top = z.y - z.h / 2 - pad, bot = z.y + z.h / 2 + pad;
+      if (P.y <= top || P.y >= bot) { z.side = P.y <= top ? -1 : 1; continue; }
+      const g = z.gaps.find(g => Math.abs(P.x - g.x) < g.w / 2 - pad + 1);
+      if (z.side === 0 || (g && z.side !== undefined)) { // 틈 안: 옆으로는 못 나가요
+        const ng = g || z.gaps.reduce((b, q) => Math.abs(q.x - P.x) < Math.abs(b.x - P.x) ? q : b), lim = Math.max(0, ng.w / 2 - pad);
+        P.x = clamp(P.x, ng.x - lim, ng.x + lim); z.side = 0;
+      } else if (z.side === -1) P.y = top; // 위에서 막힘
+      else P.y = Math.min(H - 70, bot); // 아래에서 막히거나 내려오는 벽에 밀림
+    }
   }
   inBar(z, x, y, pad) { if (Math.abs(y - z.y) > z.h / 2 + pad) return false; for (const g of z.gaps) if (Math.abs(x - g.x) < g.w / 2 - pad) return false; return true; }
   hitE(e, d) { if (e.dead) return; if (e.boss && e.y < 170) d *= .3; e.hp -= d; e.fl = 4; if (e.hp <= 0) this.killE(e); }
@@ -490,11 +506,12 @@ export class Story extends Base {
     if (this.frozen > 0) this.frozen--; if (this.dark > 0) this.dark--; if (this.wind && --this.wind.t <= 0) this.wind = null;
     if (this.state === 'rest') { if (--this.restT <= 0) this.nextRound(); }
     if (this.alive) {
-      const { mx, my } = this.moveVec(), sp = this.D.spd * (P.slow > 0 ? .5 : 1), ox = P.x;
+      const { mx, my } = this.moveVec(), sp = this.D.spd * (P.slow > 0 ? .5 : 1), ox = P.x, oy = P.y;
       if (this.si === 3) { P.vx = P.vx * .93 + (mx * sp * .07) + this.drag.dx * .1; P.vy = P.vy * .93 + (my * sp * .07) + this.drag.dy * .1; P.x += P.vx + this.drag.dx * .5; P.y += P.vy + this.drag.dy * .5; }
       else { P.x += mx * sp + this.drag.dx; P.y += my * sp + this.drag.dy; }
       if (this.wind) P.x += this.wind.dir * 1.8;
       this.drag.dx = this.drag.dy = 0; P.x = clamp(P.x, 26, W - 26); P.y = clamp(P.y, 110, H - 70);
+      if (this.ch) this.solid();
       P.tilt += (clamp((P.x - ox) / 8, -1, 1) * .28 - P.tilt) * .2; if (P.inv > 0) P.inv--; if (P.clone > 0) P.clone--; if (P.slow > 0) P.slow--;
       if (--P.cd <= 0) { this.fire(); P.cd = Math.max(3, Math.round(this.gun.rate * Math.pow(.9, this.bf.spd))); }
       this.gauge = Math.min(100, this.gauge + .03);
@@ -502,7 +519,7 @@ export class Story extends Base {
     if (this.state === 'wave') {
       this.gimmick();
       if (!this.boss) {
-        if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20); }
+        if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20) + (this.ch ? 22 : 0); }
         if (this.kills >= this.quota) { if (this.round % 5 === 0) { if (this.kills < 9999) { this.kills = 99999; this.later(50, () => this.addBoss()); } } else if (!this.E.some(e => !e.dead && e.y > 0)) this.roundClear(); }
       } else if (this.T % 180 === 0 && this.boss.y > 150 && this.si < 5) this.addE('grunt', rnd(40, W - 40), -30);
     }
@@ -550,10 +567,11 @@ export class Story extends Base {
       else if (z.k === 'puddle') { z.y += z.vy; if (d2(z, P) < (z.r * .8) ** 2) { P.slow = 60; this.hurtMe(); } z.done = z.y > H + 60; }
       else if (z.k === 'hand') { if (z.t > z.warn && z.t < z.warn + z.act && d2(z, P) < (z.r + 8) ** 2) this.hurtMe(); z.done = z.t >= z.warn + z.act; }
       else if (z.k === 'icicle') { if (z.t === z.warn) this.eb.push({ x: z.x, y: -20, vx: 0, vy: 11 + this.si, r: 8, k: 'ice' }); z.done = z.t >= z.warn; }
-      else if (z.k === 'bar') { z.y += z.vy; if (z.mv) for (const g of z.gaps) g.x = clamp(g.x0 + Math.sin(z.t * .03 + z.ph) * 130, g.w / 2 + 10, W - g.w / 2 - 10); if (this.alive && this.inBar(z, P.x, P.y, 9)) this.hurtMe(); z.done = z.y > H + 40; }
+      else if (z.k === 'bar') { z.y += z.vy; if (z.mv) for (const g of z.gaps) g.x = clamp(g.x0 + Math.sin(z.t * .03 + z.ph) * 130, g.w / 2 + 10, W - g.w / 2 - 10); z.done = z.y > H + 40; }
       else if (z.k === 'well') { const dx = z.x - P.x, dy = z.y - P.y, d = Math.hypot(dx, dy); if (d < 320 && d > 6 && this.alive) { P.x += dx / d * 1.3; P.y += dy / d * 1.3; } if (d < 26) this.hurtMe(); z.done = z.t >= z.life; }
     }
     this.hz = this.hz.filter(z => !z.done);
+    if (this.ch && this.alive) this.solid();
     let picked = null;
     for (const it of this.items) { it.t++; it.vy = Math.min(it.vy + .06, 1.8); it.y += it.vy;
       if (this.alive) { const d = d2(it, P); if (d < 120 * 120) { const a = Math.atan2(P.y - it.y, P.x - it.x); it.x += Math.cos(a) * 6; it.y += Math.sin(a) * 6; }
@@ -604,11 +622,17 @@ export class Story extends Base {
     c.fillStyle = b.ho ? '#ff3b7a' : b.av ? (this.ch ? '#ff9a3a' : '#c56bff') : b.ac ? '#ffd23f' : tint; c.beginPath(); c.arc(b.x, b.y, b.r * big + 3, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, b.r * .5, 0, TAU); c.fill();
   }
   drawHz(c, z, under) {
-    if (z.k === 'bar' && !under) { // 부서지지 않는 별빛 장벽
-      const y0 = z.y - z.h / 2, segs = []; let x = 0; for (const g of [...z.gaps].sort((p, q) => p.x - q.x)) { segs.push([x, g.x - g.w / 2]); x = g.x + g.w / 2; } segs.push([x, W]);
-      for (const [a, b] of segs) { if (b - a < 2) continue; const gr = c.createLinearGradient(0, y0, 0, y0 + z.h); gr.addColorStop(0, '#9fe6ff'); gr.addColorStop(.35, '#2a4ab0'); gr.addColorStop(1, '#0a1236'); c.fillStyle = gr; c.fillRect(a, y0, b - a, z.h); c.strokeStyle = '#e8fbff'; c.lineWidth = 2; c.strokeRect(a + 1, y0 + 1, b - a - 2, z.h - 2);
-        c.fillStyle = '#ffffffaa'; for (let sx = a + 14; sx < b - 8; sx += 34) { c.beginPath(); c.moveTo(sx, y0 + z.h / 2 - 5); c.lineTo(sx + 3, y0 + z.h / 2); c.lineTo(sx, y0 + z.h / 2 + 5); c.lineTo(sx - 3, y0 + z.h / 2); c.fill(); } }
-      c.save(); c.globalCompositeOperation = 'lighter'; for (const g of z.gaps) for (const k of [-1, 1]) { const ex = g.x + k * g.w / 2; c.fillStyle = `rgba(127,224,255,${.5 + .3 * Math.sin(this.T * .3)})`; c.fillRect(ex - (k > 0 ? 0 : 4), y0 - 4, 4, z.h + 8); } c.restore(); return; }
+    if (z.k === 'bar' && !under) { // 우주 잔해 벽: 소행성 조각과 부서진 금속판
+      const segs = []; let x = 0; for (const g of [...z.gaps].sort((p, q) => p.x - q.x)) { segs.push([x, g.x - g.w / 2]); x = g.x + g.w / 2; } segs.push([x, W]);
+      c.save(); c.beginPath(); for (const [a, b] of segs) if (b - a > 1) c.rect(a, z.y - 40, b - a, 80); c.clip();
+      c.fillStyle = 'rgba(10,12,30,.55)'; c.fillRect(0, z.y - z.h / 2 + 2, W, z.h - 4);
+      for (const k of z.rocks) { const rx = k.x, ry = z.y + k.y, an = k.a + z.t * k.sp; c.save(); c.translate(rx, ry); c.rotate(an);
+        if (k.m) { c.fillStyle = '#8a93b0'; c.strokeStyle = '#1b1226'; c.lineWidth = 2; c.beginPath(); c.moveTo(-k.r, -k.r * .5); c.lineTo(k.r * .7, -k.r * .7); c.lineTo(k.r, k.r * .3); c.lineTo(-k.r * .4, k.r * .7); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#c8d0e8'; c.fillRect(-k.r * .5, -k.r * .2, k.r * .9, 2.5); c.fillStyle = '#ff9a3a'; c.beginPath(); c.arc(k.r * .4, k.r * .2, 2, 0, TAU); c.fill(); }
+        else { c.fillStyle = k.c; c.strokeStyle = '#141024'; c.lineWidth = 2.2; c.beginPath(); for (let i = 0; i < k.n; i++) { const t = i / k.n * TAU, rr = k.r * k.k[i]; c.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); } c.closePath(); c.fill(); c.stroke();
+          c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.arc(-k.r * .3, -k.r * .3, k.r * .45, 0, TAU); c.fill(); c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.arc(k.r * .25, k.r * .2, k.r * .22, 0, TAU); c.fill(); }
+        c.restore(); }
+      c.restore();
+      c.save(); c.globalCompositeOperation = 'lighter'; for (const g of z.gaps) { const gr = c.createLinearGradient(g.x - g.w / 2, 0, g.x + g.w / 2, 0); gr.addColorStop(0, 'rgba(127,224,255,.22)'); gr.addColorStop(.5, 'rgba(127,224,255,0)'); gr.addColorStop(1, 'rgba(127,224,255,.22)'); c.fillStyle = gr; c.fillRect(g.x - g.w / 2, z.y - z.h / 2, g.w, z.h); } c.restore(); return; }
     if (z.k === 'puddle' && under) { c.fillStyle = 'rgba(90,160,40,.75)'; c.beginPath(); c.ellipse(z.x, z.y, z.r, z.r * .7, 0, 0, TAU); c.fill(); c.strokeStyle = '#2a4a10'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#c8ff6a'; for (let i = 0; i < 3; i++) { const t = (this.T * .05 + i) % 1; c.globalAlpha = 1 - t; c.beginPath(); c.arc(z.x + (i - 1) * 12, z.y - t * 10, 4 + t * 3, 0, TAU); c.fill(); } c.globalAlpha = 1; }
     if (z.k === 'col' && !under) { if (z.t < z.warn) { c.fillStyle = hexA(z.c, .1 + .14 * Math.abs(Math.sin(z.t * .3))); c.fillRect(z.x - z.w / 2, 0, z.w, H); c.strokeStyle = hexA(z.c, .7); c.setLineDash([8, 8]); c.strokeRect(z.x - z.w / 2, 0, z.w, H); c.setLineDash([]); }
       else { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = hexA(z.c, .85); c.fillRect(z.x - z.w / 2, 0, z.w, H); c.fillStyle = '#fff'; c.fillRect(z.x - z.w / 6, 0, z.w / 3, H); c.restore(); } }
