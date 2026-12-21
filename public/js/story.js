@@ -412,7 +412,7 @@ export class Story extends Base {
     if (e.mt <= 0 || Math.hypot(e.tx - e.x, e.ty - e.y) < 10) { e.tx = rnd(80, W - 80); e.ty = rnd(140, fin ? 340 : 300); e.mt = (fin ? 50 : 80) / ph; }
     e.x += (e.tx - e.x) * spd * f; e.y += (e.ty - e.y) * spd * f;
     const pat = e.pats[Math.floor(e.t / (fin ? 200 : 240)) % e.pats.length];
-    e.ph += f; const iv = { dash: 150, split: 90, galaxy: 100, barrage: 62, starfall: 16, wallb: 170 }[pat] * (ph === 3 ? .75 : ph === 2 ? .88 : 1);
+    e.ph += f; const iv = { dash: 150, split: 90, galaxy: 100, barrage: 62, starfall: 16, wallb: 260 }[pat] * (ph === 3 ? .75 : ph === 2 ? .88 : 1);
     if (fin && ph === 3 && this.T % 14 === 0) this.eshot(e.x, e.y, e.t * .11, es * .8, { r: 5 }); // 궤도 붕괴: 끊임없는 나선
     if (e.ph < iv) return; e.ph = 0;
     const a = this.aim(e);
@@ -424,6 +424,13 @@ export class Story extends Base {
       case 'starfall': this.eshot(rnd(10, W - 10), -10, Math.PI / 2 + rnd(-.15, .15), es * rnd(.9, 1.5), { r: 6, k: 'shard' }); break;
       case 'wallb': this.addBar(2.6 + ph * .3, 130, 0, ph >= 2 ? 1 : 0); break;
     }
+  }
+  // 8스테이지: 하늘에서 내리꽂는 레이저 (경고선 → 발사)
+  laser() {
+    if (this.lzT === undefined) this.lzT = 240; if (--this.lzT > 0) return; const r = this.round, P = this.pl;
+    const n = r >= 7 && Math.random() < .35 ? 2 : 1;
+    for (let i = 0; i < n; i++) this.hz.push({ k: 'col', x: i === 0 && Math.random() < .55 ? clamp(P.x + rnd(-30, 30), 30, W - 30) : rnd(30, W - 30), t: 0, warn: 60, act: 32, w: 44, c: '#ff4fd8', lz: 1 });
+    SFX.tone(1200, .25, 'square', .03, 600); this.lzT = Math.max(150, 330 - r * 15) + rnd(0, 60);
   }
   // 스테이지 기믹 (라운드가 오를수록 자주) — 시야 어둠은 2스테이지(늪)에만
   gimmick() {
@@ -443,7 +450,7 @@ export class Story extends Base {
         else if (r >= 2 && k < .5) this.addBar(sp * .9, gw + 10, 0, 1);
         else if (r >= 5 && k < .65) this.addBar(sp, gw - 6, 0, 0, 2);
         else this.addBar(sp, gw, 0);
-        this.gimT = (this.boss ? 260 : 150) - r * 7; break; }
+        this.gimT = Math.max(190, (this.boss ? 460 : 330) - r * 12); break; }
       default: this.gimT = 9999;
     }
   }
@@ -517,7 +524,7 @@ export class Story extends Base {
       this.gauge = Math.min(100, this.gauge + .03);
     }
     if (this.state === 'wave') {
-      this.gimmick();
+      this.gimmick(); if (this.ch && this.round >= 2) this.laser();
       if (!this.boss) {
         if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20) + (this.ch ? 22 : 0); }
         if (this.kills >= this.quota) { if (this.round % 5 === 0) { if (this.kills < 9999) { this.kills = 99999; this.later(50, () => this.addBoss()); } } else if (!this.E.some(e => !e.dead && e.y > 0)) this.roundClear(); }
@@ -530,7 +537,6 @@ export class Story extends Base {
     const tg = this.targets();
     for (const b of this.pb) {
       if (!stepBullet(b, tg)) { b.li = 0; continue; }
-      if (this.ch && this.hz.length) { let blk = false; for (const z of this.hz) if (z.k === 'bar' && this.inBar(z, b.x, b.y, -2)) { blk = true; break; } if (blk) { b.li = 0; this.fx.part(b.x, b.y, '#bfe9ff', 2, 2, 10, 2); continue; } }
       for (const e of this.E) {
         if (e.dead || (b.hit && b.hit.has(e))) continue;
         if ((b.x - e.x) ** 2 + (b.y - e.y) ** 2 < (b.r + e.r) ** 2) {
@@ -634,6 +640,12 @@ export class Story extends Base {
       c.restore();
       c.save(); c.globalCompositeOperation = 'lighter'; for (const g of z.gaps) { const gr = c.createLinearGradient(g.x - g.w / 2, 0, g.x + g.w / 2, 0); gr.addColorStop(0, 'rgba(127,224,255,.22)'); gr.addColorStop(.5, 'rgba(127,224,255,0)'); gr.addColorStop(1, 'rgba(127,224,255,.22)'); c.fillStyle = gr; c.fillRect(g.x - g.w / 2, z.y - z.h / 2, g.w, z.h); } c.restore(); return; }
     if (z.k === 'puddle' && under) { c.fillStyle = 'rgba(90,160,40,.75)'; c.beginPath(); c.ellipse(z.x, z.y, z.r, z.r * .7, 0, 0, TAU); c.fill(); c.strokeStyle = '#2a4a10'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#c8ff6a'; for (let i = 0; i < 3; i++) { const t = (this.T * .05 + i) % 1; c.globalAlpha = 1 - t; c.beginPath(); c.arc(z.x + (i - 1) * 12, z.y - t * 10, 4 + t * 3, 0, TAU); c.fill(); } c.globalAlpha = 1; }
+    if (z.k === 'col' && z.lz && !under) { // 하늘 레이저: 경고(점점 좁아지는 조준선 + !) → 발사
+      if (z.t < z.warn) { const k = z.t / z.warn, bl = Math.floor(z.t / 6) % 2; c.fillStyle = `rgba(255,79,216,${.06 + .1 * k})`; c.fillRect(z.x - z.w / 2, 0, z.w, H); c.strokeStyle = `rgba(255,79,216,${.5 + .4 * bl})`; c.lineWidth = 2; c.setLineDash([10, 8]); c.strokeRect(z.x - z.w / 2 * (1 - k * .6), 0, z.w * (1 - k * .6), H); c.setLineDash([]);
+        c.fillStyle = '#2a0a2a'; c.strokeStyle = '#ff4fd8'; c.lineWidth = 3; c.beginPath(); c.moveTo(z.x - 22, 52); c.lineTo(z.x + 22, 52); c.lineTo(z.x + 12, 74); c.lineTo(z.x - 12, 74); c.closePath(); c.fill(); c.stroke(); glow(c, z.x, 74, 16 + 14 * k, '#ff4fd8', .5 + .4 * k);
+        if (bl) { c.font = `30px ${FONT}`; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#000'; c.strokeText('!', z.x, 110); c.fillStyle = '#ffe27a'; c.fillText('!', z.x, 110); } }
+      else { const f = 1 - (z.t - z.warn) / z.act; c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,79,216,${.75 * f + .2})`; c.fillRect(z.x - z.w / 2, 0, z.w, H); c.fillStyle = '#fff'; c.fillRect(z.x - z.w / 5, 0, z.w / 2.5, H); glow(c, z.x, 74, 60, '#ff4fd8', .8); c.restore(); }
+      return; }
     if (z.k === 'col' && !under) { if (z.t < z.warn) { c.fillStyle = hexA(z.c, .1 + .14 * Math.abs(Math.sin(z.t * .3))); c.fillRect(z.x - z.w / 2, 0, z.w, H); c.strokeStyle = hexA(z.c, .7); c.setLineDash([8, 8]); c.strokeRect(z.x - z.w / 2, 0, z.w, H); c.setLineDash([]); }
       else { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = hexA(z.c, .85); c.fillRect(z.x - z.w / 2, 0, z.w, H); c.fillStyle = '#fff'; c.fillRect(z.x - z.w / 6, 0, z.w / 3, H); c.restore(); } }
     if (z.k === 'met' && !under && z.t < z.warn) { const k = 1 - z.t / z.warn; c.strokeStyle = `rgba(255,80,40,${.5 + .5 * Math.sin(z.t * .4)})`; c.lineWidth = 3; c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke(); c.fillStyle = 'rgba(255,80,40,.15)'; c.fill(); const mx = z.x + 220 * k, my = z.y - 420 * k; c.fillStyle = '#5a2a12'; c.beginPath(); c.arc(mx, my, 16, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,140,40,.8)'; c.lineWidth = 9; c.beginPath(); c.moveTo(mx, my); c.lineTo(mx + 50, my - 90); c.stroke(); }
