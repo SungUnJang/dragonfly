@@ -246,7 +246,7 @@ export class Story extends Base {
   /* ---- 라운드 진행 ---- */
   nextRound() {
     this.round++; const r = this.round, boss = r % 5 === 0;
-    this.kills = 0; this.quota = boss ? 10 + this.lv * 2 + r * .4 | 0 : 18 + Math.floor(r * 1.25) + this.lv * 2; if (this.ch && !boss && r >= 4) this.quota = Math.round(this.quota * 1.5); this.spawnT = 40; this.state = 'wave'; // 챌린저스: 4라운드부터 몬스터 1.5배
+    this.kills = 0; this.quota = boss ? 10 + this.lv * 2 + r * .4 | 0 : 18 + Math.floor(r * 1.25) + this.lv * 2; if (this.ch && !boss && r >= 4) this.quota = Math.round(this.quota * 1.5 * (r >= 6 ? 1.2 : 1)); this.spawnT = 40; this.state = 'wave'; // 챌린저스: 4라운드부터 몬스터 1.5배
     this.banner = { t: `${this.S}-${r}`, s: r === this.R ? '최종 보스 라운드' : boss ? `중간 보스 라운드 ${['I', 'II', 'III'][r / 5 - 1]}` : this.st.n, l: 110 };
     SFX.tone(660, .15, 'square', .04, 990);
   }
@@ -275,7 +275,7 @@ export class Story extends Base {
 
   /* ---- 적 ---- */
   addE(type, x, y, o) {
-    const d = ET[type], tough = this.si === 2 ? 1.5 : 1;
+    const d = ET[type], tough = (this.si === 2 ? 1.5 : 1) * (this.ch && this.round >= 6 ? 1.5 : 1); // 8스테이지 6라운드부터 체력 1.5배
     const e = Object.assign({ type, x, y, t: 0, ft: rnd(0, 40), hp: d.hp * this.F * tough, r: d.r, sc: d.sc, g: d.g, fl: 0, slow: 0, ph: rnd(0, TAU), vx: 0, vy: 0, mv: 'sine' }, o);
     switch (type) {
       case 'grunt': if (e.x0 === undefined) e.x0 = x; if (!e.vy) e.vy = rnd(1.6, 2.4) + this.lv * .15; e.rt = 150 / this.rm; break;
@@ -311,7 +311,7 @@ export class Story extends Base {
   }
   addBoss() {
     const fin = this.round === this.R, def = BOSS[this.si][fin ? 'fin' : 'mid'], lvl = fin ? 3 : this.round / 5;
-    const hp = (fin ? 720 * (this.si === 5 ? 1.6 : this.ch ? 1.25 : 1) : 240 * (1 + (lvl - 1) * .25)) * this.F;
+    const hp = (fin ? 720 * (this.si === 5 ? 1.6 : this.ch ? 1.25 : 1) : 240 * (1 + (lvl - 1) * .25)) * this.F * (this.ch ? 2 : 1); // 챌린저스 보스 체력 2배
     const e = this.addE('grunt', W / 2, -150, { type: 'boss', boss: 1, fin, draw: def.draw, pats: fin ? def.pats : def.pats.slice(0, lvl + 2), hp, r: fin ? 72 : 58, sc: fin ? 8000 * this.S : 2500 * this.S, g: 30 });
     e.mhp = hp; e.ph = 0; this.boss = e;
     this.banner = { t: fin ? '최종 보스!' : '중간 보스!', s: fin ? this.st.boss : `${this.st.mid} ${['I', 'II', 'III'][lvl - 1]}`, l: 150 };
@@ -406,32 +406,33 @@ export class Story extends Base {
     if (e.dash) { // 돌진: 경고선 → 빠르게 돌진 → 복귀
       const d = e.dash; d.t += f;
       if (d.t < d.warn) { e.x += (d.ox - e.x) * .2; e.y += (d.oy - e.y) * .2; }
-      else { const dx = d.tx - e.x, dy = d.ty - e.y, dist = Math.hypot(dx, dy), v = fin ? 19 : 14; if (dist > v) { e.x += dx / dist * v * f; e.y += dy / dist * v * f; if (this.T % 2 === 0) this.fx.part(e.x, e.y, fin ? '#ffd23f' : '#7fe0ff', 2, 2, 18, 4); } else { if (fin && ph >= 2) for (let i = 0; i < 9; i++) this.eshot(e.x, e.y, i / 9 * TAU, es * .65, { r: 6 }); this.shake = 8; e.dash = null; e.tx = rnd(90, W - 90); e.ty = rnd(150, 300); } }
+      else { const dx = d.tx - e.x, dy = d.ty - e.y, dist = Math.hypot(dx, dy), v = fin ? 19 : 14; if (dist > v) { e.x += dx / dist * v * f; e.y += dy / dist * v * f; if (this.T % 2 === 0) this.fx.part(e.x, e.y, fin ? '#ffd23f' : '#7fe0ff', 2, 2, 18, 4); } else { if (ph >= 2 || fin) { const n = fin ? 14 : 10; for (let i = 0; i < n; i++) this.eshot(e.x, e.y, i / n * TAU, es * .7, { r: 6 }); } this.shake = 8; e.dash = null; e.tx = rnd(90, W - 90); e.ty = rnd(150, 300); } }
       return;
     }
     e.mt = (e.mt || 0) - f;
     if (e.mt <= 0 || Math.hypot(e.tx - e.x, e.ty - e.y) < 10) { e.tx = rnd(80, W - 80); e.ty = rnd(140, fin ? 340 : 300); e.mt = (fin ? 50 : 80) / ph; }
     e.x += (e.tx - e.x) * spd * f; e.y += (e.ty - e.y) * spd * f;
     const pat = e.pats[Math.floor(e.t / (fin ? 200 : 240)) % e.pats.length];
-    e.ph += f; const iv = { dash: 150, split: 90, galaxy: 100, barrage: 62, starfall: 16, wallb: 260 }[pat] * (ph === 3 ? .75 : ph === 2 ? .88 : 1);
-    if (fin && ph === 3 && this.T % 14 === 0) this.eshot(e.x, e.y, e.t * .11, es * .8, { r: 5 }); // 궤도 붕괴: 끊임없는 나선
+    e.ph += f; const iv = { dash: 130, split: 66, galaxy: 74, barrage: 44, starfall: 10, wallb: 240 }[pat] * (ph === 3 ? .7 : ph === 2 ? .85 : 1);
+    if (fin && ph === 3 && this.T % 8 === 0) for (const o of [0, Math.PI]) this.eshot(e.x, e.y, e.t * .11 + o, es * .8, { r: 5 });
+    if (fin && ph >= 2 && this.T % 70 === 0) for (let i = -2; i <= 2; i++) this.eshot(e.x, e.y + 30, this.aim(e) + i * .16, es * 1.1, { r: 6 }); // 이동하면서 조준 부채꼴 // 궤도 붕괴: 끊임없는 나선
     if (e.ph < iv) return; e.ph = 0;
     const a = this.aim(e);
     switch (pat) {
       case 'dash': e.dash = { t: 0, warn: ph === 3 ? 26 : 38, ox: e.x, oy: e.y, tx: clamp(P.x, 50, W - 50), ty: clamp(P.y, 200, H - 140) }; SFX.tone(300, .3, 'sawtooth', .04, 900); break;
-      case 'split': { const n = fin && ph >= 2 ? 3 : 2; for (let i = 0; i < n; i++) this.eshot(e.x, e.y + 30, a + (i - (n - 1) / 2) * .5, es * .6, { r: 13, st2: 50, sn: fin ? 8 : 6 }); break; }
-      case 'galaxy': { const n = 7 + ph; for (const k of [-1, 1]) for (let i = 0; i < n; i++) this.eshot(e.x, e.y, i / n * TAU + (k > 0 ? 0 : TAU / n / 2), es * .75, { av: k * .011, r: 6 }); break; }
-      case 'barrage': for (let i = 0; i < 2 + ph; i++) this.later(i * 7, () => { if (e.dead) return; const aa = this.aim(e); for (const o of [-.14, .14]) this.eshot(e.x, e.y + 30, aa + o, es * 1.4, { r: 5, k: 'shard' }); }); break;
-      case 'starfall': this.eshot(rnd(10, W - 10), -10, Math.PI / 2 + rnd(-.15, .15), es * rnd(.9, 1.5), { r: 6, k: 'shard' }); break;
+      case 'split': { const n = fin ? 3 + (ph >= 2 ? 1 : 0) : 3; for (let i = 0; i < n; i++) this.eshot(e.x, e.y + 30, a + (i - (n - 1) / 2) * .42, es * .65, { r: 13, st2: 48, sn: fin ? 10 : 8 }); break; }
+      case 'galaxy': { const n = 10 + ph * 2; for (const k of [-1, 1]) for (let i = 0; i < n; i++) this.eshot(e.x, e.y, i / n * TAU + (k > 0 ? 0 : TAU / n / 2), es * .75, { av: k * .011, r: 6 }); break; }
+      case 'barrage': for (let i = 0; i < 3 + ph; i++) this.later(i * 5, () => { if (e.dead) return; const aa = this.aim(e); for (const o of [-.16, 0, .16]) this.eshot(e.x, e.y + 30, aa + o, es * 1.55, { r: 5, k: 'shard' }); }); break;
+      case 'starfall': for (let k = 0; k < (ph >= 2 ? 2 : 1); k++) this.eshot(rnd(10, W - 10), -10, Math.PI / 2 + rnd(-.15, .15), es * rnd(.9, 1.5), { r: 6, k: 'shard' }); break;
       case 'wallb': this.addBar(2.6 + ph * .3, 130, 0, ph >= 2 ? 1 : 0); break;
     }
   }
   // 8스테이지: 하늘에서 내리꽂는 레이저 (경고선 → 발사)
   laser() {
     if (this.lzT === undefined) this.lzT = 240; if (--this.lzT > 0) return; const r = this.round, P = this.pl;
-    const n = r >= 7 && Math.random() < .35 ? 2 : 1;
-    for (let i = 0; i < n; i++) this.hz.push({ k: 'col', x: i === 0 && Math.random() < .55 ? clamp(P.x + rnd(-30, 30), 30, W - 30) : rnd(30, W - 30), t: 0, warn: 60, act: 32, w: 44, c: '#ff4fd8', lz: 1 });
-    SFX.tone(1200, .25, 'square', .03, 600); this.lzT = Math.max(150, 330 - r * 15) + rnd(0, 60);
+    const n = 2;
+    for (let i = 0; i < n; i++) this.hz.push({ k: 'col', x: i === 0 && Math.random() < .55 ? clamp(P.x + rnd(-30, 30), 30, W - 30) : (() => { let x; do x = rnd(30, W - 30); while (Math.abs(x - P.x) < 70 && Math.random() < .7); return x; })(), t: 0, warn: 44, act: 30, w: 44, c: '#ff4fd8', lz: 1 });
+    SFX.tone(1200, .25, 'square', .03, 600); this.lzT = Math.max(110, 250 - r * 14) + rnd(0, 40);
   }
   // 스테이지 기믹 (라운드가 오를수록 자주) — 시야 어둠은 2스테이지(늪)에만
   gimmick() {
@@ -526,7 +527,7 @@ export class Story extends Base {
     if (this.state === 'wave') {
       this.gimmick(); if (this.ch && this.round >= 2) this.laser();
       if (!this.boss) {
-        if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20); if (this.ch && this.round >= 4) this.spawnT = Math.round(this.spawnT / 1.5); }
+        if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20); if (this.ch && this.round >= 4) this.spawnT = Math.round(this.spawnT / (this.round >= 6 ? 1.8 : 1.5)); }
         if (this.kills >= this.quota) { if (this.round % 5 === 0) { if (this.kills < 9999) { this.kills = 99999; this.later(50, () => this.addBoss()); } } else if (!this.E.some(e => !e.dead && e.y > 0)) this.roundClear(); }
       } else if (this.T % 180 === 0 && this.boss.y > 150 && this.si < 5) this.addE('grunt', rnd(40, W - 40), -30);
     }
