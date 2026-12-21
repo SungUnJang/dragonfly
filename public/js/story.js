@@ -424,7 +424,7 @@ export class Story extends Base {
       case 'galaxy': { const n = 10 + ph * 2; for (const k of [-1, 1]) for (let i = 0; i < n; i++) this.eshot(e.x, e.y, i / n * TAU + (k > 0 ? 0 : TAU / n / 2), es * .75, { av: k * .011, r: 6 }); break; }
       case 'barrage': for (let i = 0; i < 3 + ph; i++) this.later(i * 5, () => { if (e.dead) return; const aa = this.aim(e); for (const o of [-.16, 0, .16]) this.eshot(e.x, e.y + 30, aa + o, es * 1.55, { r: 5, k: 'shard' }); }); break;
       case 'starfall': for (let k = 0; k < (ph >= 2 ? 2 : 1); k++) this.eshot(rnd(10, W - 10), -10, Math.PI / 2 + rnd(-.15, .15), es * rnd(.9, 1.5), { r: 6, k: 'shard' }); break;
-      case 'wallb': this.addBar(2.6 + ph * .3, 130, 0, ph >= 2 ? 1 : 0); break;
+      case 'wallb': this.addBar(2.6 + ph * .3, 130, 0); break;
     }
   }
   // 8스테이지: 하늘에서 내리꽂는 레이저 (경고선 → 발사)
@@ -449,7 +449,7 @@ export class Story extends Base {
       case 7: { // 우주 잔해 벽: 통과할 수 없는 벽이 틈 하나(또는 둘)를 남기고 내려와요
         const k = Math.random(), sp = 2.1 + r * .12, gw = Math.max(110, 160 - r * 5);
         if (r >= 3 && k < .25) { this.addBar(sp, gw, 0); this.addBar(sp, gw, -200); }
-        else if (r >= 2 && k < .5) this.addBar(sp * .9, gw + 10, 0, 1);
+        else if (r >= 2 && k < .5) this.addBar(sp * .9, gw - 10, 0);
         else if (r >= 5 && k < .65) this.addBar(sp, gw - 6, 0, 0, 2);
         else this.addBar(sp, gw, 0);
         this.gimT = Math.max(190, (this.boss ? 460 : 330) - r * 12); break; }
@@ -463,7 +463,7 @@ export class Story extends Base {
     const rocks = []; for (let x = -10; x < W + 20; x += rnd(18, 28)) { const metal = Math.random() < .22; rocks.push({ x, y: rnd(-5, 5), r: metal ? rnd(9, 13) : rnd(11, 19), a: rnd(0, TAU), n: 6 + (Math.random() * 4 | 0), m: metal, c: ['#4a4f6e', '#5a5470', '#3e4560', '#62607a'][Math.random() * 4 | 0], sp: rnd(-.03, .03), k: [...Array(10)].map(() => rnd(.78, 1.08)) }); }
     this.hz.push({ k: 'bar', y: -40 + y0, h: 30, vy, gaps, mv, ph: rnd(0, TAU), t: 0, rocks });
   }
-  // 우주 잔해 벽: 통과할 수 없고 부딪히면 다쳐요 (틈으로만 지나가요)
+  // 우주 잔해 벽: 통과할 수 없고 부딪히면 튕겨 나가며 잠시 공격 불가 (틈으로만 지나가요)
   solid() {
     const P = this.pl, pad = 14;
     for (const z of this.hz) {
@@ -473,7 +473,10 @@ export class Story extends Base {
       if (z.side === 0 || (g && z.side !== undefined)) { // 틈 안: 옆으로는 못 나가요
         const ng = g || z.gaps.reduce((b, q) => Math.abs(q.x - P.x) < Math.abs(b.x - P.x) ? q : b), lim = Math.max(0, ng.w / 2 - pad);
         P.x = clamp(P.x, ng.x - lim, ng.x + lim); z.side = 0;
-      } else { if (z.side === -1) P.y = top; else P.y = Math.min(H - 70, bot); this.hurtMe(); } // 막히고 다쳐요
+      } else { // 부딪히면 튕겨 나가고 1.5초 동안 공격이 멈춰요 (체력은 그대로)
+        if (z.side === -1) { P.y = top; P.kby = -9; } else { P.y = Math.min(H - 70, bot); P.kby = 9; }
+        if (!(P.stun > 30)) { P.stun = 90; this.shake = Math.max(this.shake || 0, 6); this.fx.part(P.x, P.y + (z.side === -1 ? 20 : -20), '#c8d0e8', 10, 4, 22, 3); this.pop = { t: '충돌! 공격 불가', c: '#ffb02a', l: 60 }; SFX.tone(160, .2, 'square', .05, 90); }
+      }
     }
   }
   inBar(z, x, y, pad) { if (Math.abs(y - z.y) > z.h / 2 + pad) return false; for (const g of z.gaps) if (Math.abs(x - g.x) < g.w / 2 - pad) return false; return true; }
@@ -517,11 +520,12 @@ export class Story extends Base {
       const { mx, my } = this.moveVec(), sp = this.D.spd * (P.slow > 0 ? .5 : 1), ox = P.x, oy = P.y;
       if (this.si === 3) { P.vx = P.vx * .93 + (mx * sp * .07) + this.drag.dx * .1; P.vy = P.vy * .93 + (my * sp * .07) + this.drag.dy * .1; P.x += P.vx + this.drag.dx * .5; P.y += P.vy + this.drag.dy * .5; }
       else { P.x += mx * sp + this.drag.dx; P.y += my * sp + this.drag.dy; }
+      if (P.kby) { P.y += P.kby; P.kby *= .8; if (Math.abs(P.kby) < .3) P.kby = 0; } if (P.stun > 0) P.stun--;
       if (this.wind) P.x += this.wind.dir * 1.8;
       this.drag.dx = this.drag.dy = 0; P.x = clamp(P.x, 26, W - 26); P.y = clamp(P.y, 110, H - 70);
       if (this.ch) this.solid();
       P.tilt += (clamp((P.x - ox) / 8, -1, 1) * .28 - P.tilt) * .2; if (P.inv > 0) P.inv--; if (P.clone > 0) P.clone--; if (P.slow > 0) P.slow--;
-      if (--P.cd <= 0) { this.fire(); P.cd = Math.max(3, Math.round(this.gun.rate * Math.pow(.9, this.bf.spd))); }
+      if (--P.cd <= 0 && !(P.stun > 0)) { this.fire(); P.cd = Math.max(3, Math.round(this.gun.rate * Math.pow(.9, this.bf.spd))); }
       this.gauge = Math.min(100, this.gauge + .03);
     }
     if (this.state === 'wave') {
@@ -608,6 +612,7 @@ export class Story extends Base {
       c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(P.x + 22, P.y + 40, this.D.dw * .28, 11, 0, 0, TAU); c.fill();
       const blink = P.inv > 0 && P.inv < 200 && Math.floor(P.inv / 5) % 2 === 0;
       drawDragon(c, this.D.id, P.x, P.y, this.D.dw, this.ms, P.tilt, blink ? .35 : 1);
+      if (P.stun > 0) { for (let i = 0; i < 3; i++) { const a = this.T * .15 + i * TAU / 3; c.fillStyle = '#ffe27a'; c.save(); c.translate(P.x + Math.cos(a) * 26, P.y - 46 + Math.sin(a) * 8); c.rotate(a); c.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 3 : 7, t = k / 10 * TAU; c.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); } c.fill(); c.restore(); } bar(c, P.x - 30, P.y + 52, 60, 5, P.stun / 90, '#ffb02a', '#0006'); }
       c.fillStyle = '#fff'; c.strokeStyle = '#0008'; c.lineWidth = 1.5; c.beginPath(); c.arc(P.x, P.y - 2, 4, 0, TAU); c.fill(); c.stroke();
     }
     this.fx.draw(c);
