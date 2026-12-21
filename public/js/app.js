@@ -1,5 +1,5 @@
 // 드래곤플라이 — 화면과 흐름
-import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, STAGES, ROUNDS, UNLOCK, PTS_MUL, UI, dragonStats, tierStart, gOf, gLabel, recTier } from './data.js';
+import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, STAGES, ROUNDS, UNLOCK, PTS_MUL, CHAL, CH_ROUNDS, CH_FEE, UI, dragonStats, tierStart, gOf, gLabel, recTier } from './data.js';
 import { createBackend, isAdminNick } from './backend.js';
 import { Versus, SFX, drawDragon, sprite } from './engine.js';
 import { Story, BUFFS } from './story.js';
@@ -57,7 +57,7 @@ function custom(title, back, cls = 'forest') {
 }
 const refreshPts = () => { for (const p of box.querySelectorAll('.pts')) p.textContent = fmt(me.points) + 'P'; };
 function fixUp() { if (me && me._fix) { delete me._fix; save({ dragons: me.dragons }); } if (me && admin) { B.setLeader('story', null).catch(() => {}); B.setLeader('pvp', null).catch(() => {}); } }
-function normalize(p) { p.points = p.points || 0; p.dragons = p.dragons || {}; p.story = { p: Object.assign({}, p.story && p.story.p), best: (p.story && p.story.p && p.story.best) || 0 }; for (let i = 0; i < 8; i++) if (!p.dragons[i]) { p.dragons[i] = Date.now(); p._fix = 1; } p.pvp = Object.assign({ r: 1000, w: 0, l: 0 }, p.pvp); p.items = p.items || {}; p.names = p.names || {}; if (!isAdminNick(p.nick) && !p.dragons[p.sel]) p.sel = +Object.keys(p.dragons)[0] || 0; if (p.sel == null) p.sel = 0; return p; }
+function normalize(p) { p.chal = Object.assign({}, p.chal); p.points = p.points || 0; p.dragons = p.dragons || {}; p.story = { p: Object.assign({}, p.story && p.story.p), best: (p.story && p.story.p && p.story.best) || 0 }; for (let i = 0; i < 8; i++) if (!p.dragons[i]) { p.dragons[i] = Date.now(); p._fix = 1; } p.pvp = Object.assign({ r: 1000, w: 0, l: 0 }, p.pvp); p.items = p.items || {}; p.names = p.names || {}; if (!isAdminNick(p.nick) && !p.dragons[p.sel]) p.sel = +Object.keys(p.dragons)[0] || 0; if (p.sel == null) p.sel = 0; return p; }
 
 /* ---------- 로그인 · 회원가입 ---------- */
 function login() {
@@ -125,7 +125,43 @@ function stageSelect() {
     } else place(p, [r[2] - 250, r[1] + 22, r[2] - 26, r[1] + 70], el('div', 'banbadge' + (b >= ROUNDS ? ' done' : ''), b >= ROUNDS ? '정복 완료' : b ? `최고 ${i + 1}-${b}` : '도전 전'));
     hs(p, r, `${i + 1}스테이지 ${st.n}`, () => unlocked(i) ? roundModal(i) : toast(`${i}스테이지 ${STAGES[i - 1].n}를 ${UNLOCK}라운드까지 깨야 열려요.`));
   });
+  if (chalOK()) { const b = place(p, [190, 1586, 750, 1658], el('button', 'chalbtn', '✦ 챌린저스 모드 ✦')); b.onclick = () => { SFX.unlock(); SFX.tone(880, .12, 'triangle', .04, 1320); chalSelect(); }; }
   show(s);
+}
+
+/* ---------- 챌린저스 모드 (8~12스테이지): 모든 드래곤 + 모든 스테이지 정복한 유저만 ---------- */
+const chalOK = () => admin || (DRAGONS.every(d => owned(d.id)) && [0, 1, 2, 3, 4, 5].every(i => bestR(i) >= ROUNDS)); // 1~6스테이지 정복 (스테이지가 늘어나도 고정)
+const chBest = S => admin ? CH_ROUNDS : (me.chal || {})[S] || 0;
+function chalSelect() {
+  const U = UI.chal, s = scr('picscr'), p = pic(U.img, U.w, U.h); s.append(p);
+  hs(p, U.back, '뒤로', stageSelect);
+  U.ban.forEach((r, i) => {
+    const st = CHAL[i], b = chBest(st.s);
+    if (!st.ready) {
+      const [x0, y0, x1, y1] = r, cw = x1 - x0, ch = y1 - y0, lk = place(p, r, el('div', 'locked ban', `<div class="lk"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>준비 중이에요</span></div>`));
+      lk.style.backgroundImage = `url(assets/ui/${U.img}.webp)`; lk.style.backgroundSize = `${U.w / cw * 100}% ${U.h / ch * 100}%`; lk.style.backgroundPosition = `${x0 / (U.w - cw) * 100}% ${y0 / (U.h - ch) * 100}%`;
+    } else place(p, [r[2] - 250, r[1] + 22, r[2] - 26, r[1] + 70], el('div', 'banbadge chal' + (b >= CH_ROUNDS ? ' done' : ''), b >= CH_ROUNDS ? '정복 완료' : b ? `최고 ${st.s}-${b}` : '도전 전'));
+    hs(p, r, `${st.s}스테이지 ${st.n}`, () => st.ready ? chalModal(i) : toast(`${st.s}스테이지 ${st.n}는 준비 중이에요.`));
+  });
+  show(s);
+}
+function chalModal(i) {
+  const st = CHAL[i], S = st.s, b = chBest(S), D = DRAGONS.find(d => d.name === st.only), fee = admin ? 0 : CH_FEE, use = {};
+  const inner = el('div', 'roundm chalm', `<div class="rhead" role="img" aria-label="${S}스테이지 ${esc(st.n)}" style="background-image:url(assets/ui/cban${S}.webp)"></div>
+    <p class="cdesc">${esc(st.d)}</p>
+    <div class="conly"><img src="${portrait(D.id)}" alt=""><div><small>전용 드래곤</small><b>${esc(dname(D.id))}</b><span>이 스테이지는 이 드래곤으로만 도전할 수 있어요</span></div></div>
+    <p class="rbest">이전 최고 기록 <b>${b ? `${S}-${b}` : '없음'}</b> <small>· 10라운드</small></p>
+    <p class="cfee">도전 비용 <b>${fmt(CH_FEE)}P</b>${admin ? ' <small>(관리자 무료)</small>' : ''}<br><small>내 포인트 ${fmt(me.points)}P · 챌린저스 모드는 포인트 보상이 없어요</small></p>
+    ${(me.items.charge || 0) > 0 ? `<label class="ichk"><input type="checkbox"><img src="assets/ui/item_cookie.webp" alt="">필살기 쿠키 사용 <small>보유 ${me.items.charge}개</small></label>` : ''}
+    <div class="rstart"><button class="btn ghost" data-a="no">취소</button><button class="btn big" data-a="go">도전 시작</button></div>`);
+  const m = modal(inner, 'statwrap'), ck = inner.querySelector('.ichk input'); if (ck) ck.onchange = () => { use.charge = ck.checked; };
+  m.onclick = async e => {
+    const a = e.target.closest('[data-a]'); if (e.target === m || (a && a.dataset.a === 'no')) return m.remove(); if (!a) return;
+    if (!owned(D.id)) return toast(`${st.only}가 있어야 도전할 수 있어요.`);
+    if (me.points < fee) return toast(`포인트가 부족해요. 도전 비용은 ${fmt(CH_FEE)}P예요.`);
+    m.remove(); const patch = { points: me.points - fee }; if (use.charge) patch['items/charge'] = Math.max(0, (me.items.charge || 0) - 1);
+    await save(patch); startStory(S, D.id, use.charge ? { charge: 1 } : {});
+  };
 }
 function roundModal(i) {
   const st = STAGES[i], b = bestR(i), S = i + 1;
@@ -221,6 +257,16 @@ function deathCountdown(s, g) {
 }
 async function storyEnd(s, stage, start, id, r, used) {
   if (s._ended) return; s._ended = true;
+  if (stage >= 8) { // 챌린저스: 기록만 남고 포인트는 없어요
+    const old = (me.chal || {})[stage] || 0, i = stage - 8;
+    if (r.cleared > old) await save({ ['chal/' + stage]: r.cleared });
+    resultPanel(s, { title: r.done ? '챌린저스 정복!' : r.quit ? '도전 종료' : '게임 종료', cls: r.done ? 'win' : 'lose',
+      lines: [`<span class="rl">이번 기록</span> <b>${r.cleared >= 1 ? `${stage}-${r.cleared}` : '1라운드 실패'}</b> <small>점수 ${fmt(r.score)}</small>`,
+        `<span class="rl">최고 기록</span> <b>${Math.max(old, r.cleared) ? `${stage}-${Math.max(old, r.cleared)}` : '-'}</b>${r.cleared > old ? ' <small class="gold">갱신!</small>' : ''}`,
+        `<small>챌린저스 모드는 포인트 보상이 없어요</small>`],
+      buttons: [['다시 도전', () => { chalSelect(); chalModal(i); }, 'big'], ['챌린저스 선택', chalSelect, 'ghost']] });
+    return;
+  }
   const old = (me.story.p || {})[stage] || 0, done = Math.max(0, r.cleared - (start - 1)), rec = Math.max(0, r.cleared - old);
   let pts = Math.floor(r.score / 10) + done * (20 + stage * 15) + rec * 60 * stage + (r.done ? 1500 * stage : 0);
   const bonus = PTS_MUL[stage - 1] || 1; pts = Math.floor(pts * bonus);
@@ -482,7 +528,7 @@ function editUser(u, reload) {
   const sty = { p: Object.assign({}, u.story && u.story.p), best: (u.story && u.story.best) || 0 }, pv = Object.assign({ r: 1000, w: 0, l: 0 }, u.pvp), dr = Object.assign({}, u.dragons);
   const num = (k, v, l, max) => `<label>${l}<input type="number" min="0" ${max ? `max="${max}"` : ''} data-k="${k}" value="${v}"></label>`;
   const inner = el('div', 'edit', `<button class="x" aria-label="닫기">×</button><h3>${esc(u.nick)} <small>${esc(u.name)}</small></h3>
-    <div class="fields">${num('points', u.points || 0, '포인트')}${STAGES.map((st, i) => num('p' + (i + 1), sty.p[i + 1] || 0, `${i + 1}스테이지 최고 라운드`, 20)).join('')}${num('best', sty.best, '스토리 최고 점수')}${num('ic', (u.items && u.items.charge) || 0, '필살기 쿠키 개수')}${num('ir', (u.items && u.items.revive) || 0, '부활의 영약 개수')}${num('r', pv.r, '대전 점수')}${num('w', pv.w, '승')}${num('l', pv.l, '패')}</div>
+    <div class="fields">${num('points', u.points || 0, '포인트')}${STAGES.map((st, i) => num('p' + (i + 1), sty.p[i + 1] || 0, `${i + 1}스테이지 최고 라운드`, 20)).join('')}${CHAL.filter(c => c.ready).map(c => num('c' + c.s, (u.chal || {})[c.s] || 0, `${c.s}스테이지 최고 라운드 (챌린저스)`, CH_ROUNDS)).join('')}${num('best', sty.best, '스토리 최고 점수')}${num('ic', (u.items && u.items.charge) || 0, '필살기 쿠키 개수')}${num('ir', (u.items && u.items.revive) || 0, '부활의 영약 개수')}${num('r', pv.r, '대전 점수')}${num('w', pv.w, '승')}${num('l', pv.l, '패')}</div>
     <div class="dtools"><b>보유 드래곤</b><button class="btn sm" data-a="all">전체 지급</button><button class="btn sm ghost" data-a="none">전체 회수</button></div>
     <div class="dchk">${TIERS.map((t, ti) => `<div><h4 style="color:${t.c}">${t.n}</h4>${DRAGONS.filter(d => d.tier === ti).map(d => `<label><input type="checkbox" data-d="${d.id}" ${dr[d.id] ? 'checked' : ''}>${esc(d.name)}</label>`).join('')}</div>`).join('')}</div>
     <div class="rbtns"><button class="btn ghost" data-a="dels">스토리 랭킹 삭제</button><button class="btn ghost" data-a="delp">대전 랭킹 삭제</button><button class="btn big" data-a="save">저장</button></div>`);
@@ -499,7 +545,7 @@ function editUser(u, reload) {
       const dragons = {}; for (const c of inner.querySelectorAll('[data-d]')) if (c.checked) dragons[c.dataset.d] = (u.dragons && u.dragons[c.dataset.d]) || Date.now();
       if (!Object.keys(dragons).length) return toast('드래곤을 하나 이상 남겨 주세요.');
       const sp = {}; let maxG = 0; for (let i = 1; i <= 6; i++) { const r = Math.min(20, v('p' + i)); if (r) { sp[i] = r; maxG = Math.max(maxG, gOf(i, r)); } }
-      const patch = { points: v('points'), 'items/charge': v('ic'), 'items/revive': v('ir'), story: { p: sp, best: v('best') }, 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
+      const patch = { points: v('points'), 'items/charge': v('ic'), 'items/revive': v('ir'), story: { p: sp, best: v('best') }, ...Object.fromEntries(CHAL.filter(c => c.ready).map(c => ['chal/' + c.s, Math.min(CH_ROUNDS, v('c' + c.s))])), 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
       if (!dragons[u.sel]) patch.sel = +Object.keys(dragons)[0];
       await B.save(patch, u.uid);
       await B.setLeader('story', maxG > 0 && !isAdminNick(u.nick) ? { nick: u.nick, g: maxG, score: v('best'), v: maxG * 1e7 + Math.min(v('best'), 9999999) } : null, u.uid);
