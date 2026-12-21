@@ -246,7 +246,7 @@ export class Story extends Base {
   /* ---- 라운드 진행 ---- */
   nextRound() {
     this.round++; const r = this.round, boss = r % 5 === 0;
-    this.kills = 0; this.quota = boss ? 10 + this.lv * 2 + r * .4 | 0 : 18 + Math.floor(r * 1.25) + this.lv * 2; if (this.ch && !boss) this.quota = Math.round(this.quota * 1.5); this.spawnT = 40; this.state = 'wave';
+    this.kills = 0; this.quota = boss ? 10 + this.lv * 2 + r * .4 | 0 : 18 + Math.floor(r * 1.25) + this.lv * 2; if (this.ch && !boss && r >= 4) this.quota = Math.round(this.quota * 1.5); // 챌린저스: 4라운드부터 몬스터 1.5배 this.spawnT = 40; this.state = 'wave';
     this.banner = { t: `${this.S}-${r}`, s: r === this.R ? '최종 보스 라운드' : boss ? `중간 보스 라운드 ${['I', 'II', 'III'][r / 5 - 1]}` : this.st.n, l: 110 };
     SFX.tone(660, .15, 'square', .04, 990);
   }
@@ -526,7 +526,7 @@ export class Story extends Base {
     if (this.state === 'wave') {
       this.gimmick(); if (this.ch && this.round >= 2) this.laser();
       if (!this.boss) {
-        if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20); if (this.ch) this.spawnT = Math.round(this.spawnT / 1.5); }
+        if (this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20); if (this.ch && this.round >= 4) this.spawnT = Math.round(this.spawnT / 1.5); }
         if (this.kills >= this.quota) { if (this.round % 5 === 0) { if (this.kills < 9999) { this.kills = 99999; this.later(50, () => this.addBoss()); } } else if (!this.E.some(e => !e.dead && e.y > 0)) this.roundClear(); }
       } else if (this.T % 180 === 0 && this.boss.y > 150 && this.si < 5) this.addE('grunt', rnd(40, W - 40), -30);
     }
