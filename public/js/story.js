@@ -27,7 +27,7 @@ const ET = {
   grunt: { hp: 3, r: 18, sc: 100, g: 2 }, diver: { hp: 2.2, r: 16, sc: 120, g: 2 }, shooter: { hp: 7, r: 20, sc: 220, g: 4 },
   tank: { hp: 24, r: 29, sc: 500, g: 9 }, spinner: { hp: 12, r: 22, sc: 360, g: 6 }, sniper: { hp: 8, r: 18, sc: 300, g: 5 },
   splitter: { hp: 7, r: 21, sc: 200, g: 4 }, mini: { hp: 1.3, r: 12, sc: 50, g: 1 }, bomber: { hp: 10, r: 20, sc: 320, g: 6 },
-  roid: { hp: 6, r: 30, sc: 120, g: 1 }, mega: { hp: 1, r: 190, sc: 3000, g: 0 } // 9스테이지 소행성 (mega는 필살기를 써야 부술 만큼 단단해요)
+  roid: { hp: 6, r: 30, sc: 120, g: 1 }, mega: { hp: 1, r: 265, sc: 3000, g: 0 } // 9스테이지 소행성 (mega는 필살기를 써야 부술 만큼 단단해요)
 };
 const POOL = [
   ['grunt', 'grunt', 'diver', 'shooter', 'splitter', 'tank'],
@@ -259,12 +259,12 @@ export class Story extends Base {
   clone(o, f) { this.pl.clone = f; }
   spawn(o, l) { this.pb.push(...l); }
   special() { if (!this.alive || this.paused || this.gauge < 100) return; this.gauge = 0; this.spMul = (1 + .12 * this.bf.atk) * 1.4; castSpecials(this.D.sp, 'me', this, this.D, Math.random, this.o.cutin);
-    for (const e of this.E) if (e.big && !e.dead && e.y > -e.r) this.later(24, () => this.hitE(e, e.mhp * .55)); } // 거대 소행성은 필살기에 크게 부서져요
+    for (const e of this.E) if (e.big && !e.dead && e.y > -e.r) this.later(24, () => this.hitE(e, e.mhp * .4)); } // 거대 소행성은 필살기에 크게 부서져요
 
   /* ---- 라운드 진행 ---- */
   nextRound() {
     this.round++; const r = this.round, boss = r % 5 === 0;
-    this.kills = 0; this.quota = boss ? 10 + this.lv * 2 + r * .4 | 0 : 18 + Math.floor(r * 1.25) + this.lv * 2; if (this.si === 8) { if (!boss) this.quota = Math.round(this.quota * (r <= 4 ? .65 : 1.3)); this.emT = 260; } else if (this.ch && !boss && r >= 4) this.quota = Math.round(this.quota * 1.5 * (r >= 6 ? 1.2 : 1)); this.spawnT = 40; this.state = 'wave'; if (this.si === 8 && (r === 4 || r === 8)) this.later(260, () => this.megaWarn()); // 챌린저스: 4라운드부터 몬스터 1.5배
+    this.kills = 0; this.quota = boss ? 10 + this.lv * 2 + r * .4 | 0 : 18 + Math.floor(r * 1.25) + this.lv * 2; if (this.si === 8) { if (!boss) this.quota = Math.round(this.quota * (r <= 4 ? .65 : 1.3)) + (r >= 2 && r <= 4 ? 5 : 0); this.emT = 260; } else if (this.ch && !boss && r >= 4) this.quota = Math.round(this.quota * 1.5 * (r >= 6 ? 1.2 : 1)); this.spawnT = 40; this.state = 'wave'; if (this.si === 8 && (r === 3 || r === 6 || r === 9)) this.later(260, () => this.megaWarn()); // 챌린저스: 4라운드부터 몬스터 1.5배
     this.banner = { t: `${this.S}-${r}`, s: r === this.R ? '최종 보스 라운드' : boss ? `중간 보스 라운드 ${['I', 'II', 'III'][r / 5 - 1]}` : this.st.n, l: 110 };
     SFX.tone(660, .15, 'square', .04, 990);
   }
@@ -287,6 +287,7 @@ export class Story extends Base {
   applyBuff(k) {
     const P = this.pl, B = BUFFS[k];
     if (k === 'heal') P.hp = P.mhp; else this.bf[k] = Math.min(B.max, this.bf[k] + 1);
+    if (this.full) for (const it of this.items) if (it.k === 'orb') it.k = 'gem';
     this.fx.ring(P.x, P.y, B.c, 80, 24, 6); this.fx.part(P.x, P.y, B.c, 16, 4, 26, 3); SFX.pick();
     this.pop = { t: B.n + (k !== 'heal' ? ` Lv.${this.bf[k]}` : ''), c: B.c, l: 70 };
   }
@@ -376,7 +377,7 @@ export class Story extends Base {
       case 'splitter': e.y += e.vy * f; e.x = e.x0 + Math.sin(e.t * .03) * 30; if (this.si >= 2 && e.ft >= e.rt && e.y > 40) { e.ft = 0; for (let i = 0; i < 6; i++) this.eshot(e.x, e.y, i / 6 * TAU, es * .7); } break;
       case 'mini': e.y += e.vy * f; e.x += clamp(this.pl.x - e.x, -1, 1) * .7 * f; break;
       case 'bomber': e.x += e.vx * f; e.y += Math.sin(e.t * .05) * .5; if (e.ft >= e.rt && e.x > 20 && e.x < W - 20) { e.ft = 0; this.eb.push({ x: e.x, y: e.y + 16, vx: 0, vy: 1.8, r: 9, k: 'bomb', t: 0 }); } if (e.x < -60 || e.x > W + 60) e.dead = 1; break;
-      case 'roid': case 'mega': e.x += e.vx * f; e.y += e.vy * f; e.rot += e.vr * f; break;
+      case 'roid': case 'mega': if (e.ay && e.vy < 4) e.vy += e.ay * f; e.x += e.vx * f; e.y += e.vy * f; e.rot += e.vr * f; break;
       case 'boss': this.upBoss(e, f); break;
     }
   }
@@ -454,15 +455,15 @@ export class Story extends Base {
   addRock(x, r, o) { const n = 9 + (r > 40 ? 4 : 0); return this.addE('roid', x, -r - 20, Object.assign({ rock: 1, r, hp: ET.roid.hp * this.F * (r / 30) ** 1.5, vx: rnd(-.6, .6), vy: rnd(2.6, 3.6) + this.round * .08, rot: rnd(0, TAU), vr: rnd(-.03, .03), sh: [...Array(n)].map(() => rnd(.8, 1.08)), cr: [...Array(r > 40 ? 7 : 3)].map(() => [rnd(0, TAU), rnd(.15, .62), rnd(.12, .24)]) }, o)); }
   megaWarn() { // 거대 소행성: 다른 소행성과 같은 경고 표시만 나와요
     if (!this.alive) return; this.gauge = Math.max(this.gauge, 80);
-    this.hz.push({ k: 'rw', x: W / 2 + (Math.random() < .5 ? -1 : 1) * 105, t: 0, warn: 70, r: ET.mega.r, big: 1 });
+    this.hz.push({ k: 'rw', x: W / 2, t: 0, warn: 70, r: ET.mega.r, big: 1 });
   }
-  // 체력은 지금 화력에 맞춰 정해요: 일반 공격만으로는 화면을 지나는 동안 부수기 어렵고, 필살기까지 쓰면 부서져요
+  // 체력은 지금 화력에 맞춰 정해요: 화면을 꽉 막고 내려와서, 닿기 전에 필살기까지 써서 부숴야 해요
   addMega(x) {
     const B = this.bf, n = 1 + B.multi, dps = this.gun.dmg * (1 + .12 * B.atk) * (n > 1 ? .8 * n : 1) * 60 / Math.max(3, Math.round(this.gun.rate * Math.pow(.9, B.spd)));
-    return this.addRock(x, ET.mega.r, { type: 'mega', big: 1, hp: dps * 15, y: -ET.mega.r - 20, vx: 0, vy: 1.25, vr: (x < W / 2 ? -1 : 1) * .004, sc: ET.mega.sc, g: 0 });
+    return this.addRock(x, ET.mega.r, { type: 'mega', big: 1, hp: dps * 33, y: -ET.mega.r - 20, vx: 0, vy: .7, vr: (Math.random() < .5 ? -1 : 1) * .0025, sh: [...Array(22)].map(() => rnd(.965, 1)), cr: [...Array(13)].map(() => [rnd(0, TAU), rnd(.12, .82), rnd(.05, .15)]), sc: ET.mega.sc, g: 0 });
   }
   drawRock(c, e) {
-    const R = e.r * (e.big ? 1.04 : 1), n = e.sh.length, F = e.fl > 0 && !e.big && this.T % 6 < 3; c.save(); c.translate(e.x, e.y);
+    const R = e.r, n = e.sh.length, F = e.fl > 0 && !e.big && this.T % 6 < 3; c.save(); c.translate(e.x, e.y);
     c.rotate(e.rot);
     const g = c.createRadialGradient(-R * .3, -R * .35, R * .1, 0, 0, R * 1.1); g.addColorStop(0, F ? '#fff' : e.big ? '#8d8298' : '#c79a80'); g.addColorStop(.6, F ? '#fff' : e.big ? '#4c4458' : '#83594a'); g.addColorStop(1, F ? '#fff' : e.big ? '#1e1828' : '#3c2326');
     const path = () => { c.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * TAU; c.lineTo(Math.cos(a) * R * e.sh[i], Math.sin(a) * R * e.sh[i]); } c.closePath(); };
@@ -470,14 +471,13 @@ export class Story extends Base {
     if (!F) for (const [a, d, r] of e.cr) { const x = Math.cos(a) * d * R, y = Math.sin(a) * d * R; c.fillStyle = 'rgba(0,0,0,.32)'; c.beginPath(); c.arc(x, y, r * R, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * R, .4, 2.4); c.stroke(); }
     if (e.big && e.hp < e.mhp * .9) { const nk = Math.ceil((1 - e.hp / e.mhp) * 9); c.strokeStyle = `rgba(255,${120 + 50 * Math.sin(this.T * .1) | 0},50,.9)`; c.lineWidth = 4; c.lineCap = 'round'; for (let i = 0; i < nk; i++) { const a = i * 4 / 9 * TAU + .4; c.beginPath(); c.moveTo(Math.cos(a) * R * .2, Math.sin(a) * R * .2); c.lineTo(Math.cos(a + .25) * R * .5, Math.sin(a + .25) * R * .5); c.lineTo(Math.cos(a + .1) * R * .82, Math.sin(a + .1) * R * .82); c.stroke(); } }
     c.restore();
-    if (e.big && e.hp < e.mhp) bar(c, e.x - 55, e.y - 5, 110, 8, e.hp / e.mhp, '#ffb35a', '#000a');
   }
   // 이중 나선: 서로 반대로 도는 두 나선 (주황 / 분홍)
   helixShot(x, y, n) { for (let k = 0; k < 3; k++) { const b = k * TAU / 3; this.eshot(x, y, b + n * .17, this.es * .65, { r: 6 }); this.eshot(x, y, b + .5 - n * .17, this.es * .65, { r: 6, c: '#ff4fa8' }); } }
   // 반사탄: 옆 벽에 튕겨 내 쪽으로 돌아와요 (먼저 경로를 점선으로 보여 줘요)
   bounceShot(x, y, side) { const wx = side > 0 ? W - 8 : 8, P = this.pl, a = Math.atan2(P.y - y, 2 * wx - P.x - x); this.hz.push({ k: 'bl', x, y, a, wx, t: 0, warn: 34 }); }
   emitters() {
-    if (this.si !== 8 || this.boss || this.round < 6 || this.kills >= this.quota) return; if (--this.emT > 0) return;
+    if (this.si !== 8 || this.boss || this.round < 6 || this.kills >= this.quota || this.E.some(e => e.big)) return; if (--this.emT > 0) return;
     this.emN = (this.emN || 0) + 1; const m = this.emN % 2 ? 'helix' : 'bounce';
     this.hz.push({ k: 'em', m, x: W / 2, y: 190, t: 0, warn: 70, life: 370, n: 0 }); this.emT = 780; this.banner = { t: '', s: m === 'helix' ? '이중 나선 탄막!' : '반사탄! 벽에서 튕겨 나와요!', l: 80 }; SFX.tone(700, .4, 'triangle', .05, 1100);
   }
@@ -544,7 +544,7 @@ export class Story extends Base {
         else if (r >= 5 && k < .65) this.addBar(sp, gw - 6, 0, 0, 2);
         else this.addBar(sp, gw, 0);
         this.gimT = Math.max(190, (this.boss ? 460 : 330) - r * 12); break; }
-      case 8: { // 소행성이 떨어져요 (위쪽 ! 표시 → 낙하). 6라운드부터는 가끔 무더기로
+      case 8: { if (this.E.some(e => e.big)) { this.gimT = 90; break; } // 소행성이 떨어져요 (위쪽 ! 표시 → 낙하). 6라운드부터는 가끔 무더기로
         if (this.boss && (this.boss.sleep > 0 || this.boss.dive)) { this.gimT = 40; break; }
         const n = r >= 6 && !this.boss && Math.random() < .3 ? 4 : r >= 3 && Math.random() < .4 ? 2 : 1;
         for (let i = 0; i < n; i++) this.hz.push({ k: 'rw', x: n === 4 ? 70 + i * 133 + rnd(-24, 24) : i === 0 && Math.random() < .45 ? clamp(P.x, 40, W - 40) : rnd(40, W - 40), t: -i * 10, warn: 48, r: n === 4 ? rnd(20, 27) : rnd(25, 46) });
@@ -582,7 +582,9 @@ export class Story extends Base {
   killE(e) {
     e.dead = 1; const big = e.boss || e.type === 'tank'; this.score += Math.round(e.sc * (1 + this.g * .04)); this.gauge = Math.min(100, this.gauge + e.g); if (!e.rock) this.kills++;
     this.fx.part(e.x, e.y, this.P.acc, big ? 50 : 14, big ? 7 : 3.5, big ? 50 : 26, big ? 6 : 3.2); this.fx.ring(e.x, e.y, this.P.eb, e.r * 2.2, 20); this.fx.glow(e.x, e.y, this.P.eb, e.r * 2, 12); SFX.boom(big);
-    if (e.type === 'mega') { this.shake = 24; this.flash = 10; SFX.boom(true); this.fx.part(e.x, e.y, '#ffb35a', 70, 10, 60, 8); this.fx.ring(e.x, e.y, '#ffe27a', 300, 34, 10); this.drop(e.x, e.y, 'orb'); for (let i = 0; i < 8; i++) this.drop(e.x + rnd(-90, 90), e.y + rnd(-90, 90), 'gem'); this.pop = { t: '거대 소행성 파괴!', c: '#ffe27a', l: 80 }; return; }
+    if (e.type === 'mega') { this.shake = 24; this.flash = 10; SFX.boom(true); this.fx.part(e.x, e.y, '#ffb35a', 70, 10, 60, 8); this.fx.ring(e.x, e.y, '#ffe27a', 300, 34, 10); this.drop(e.x, e.y, 'orb'); for (let i = 0; i < 8; i++) this.drop(e.x + rnd(-90, 90), e.y + rnd(-90, 90), 'gem'); this.pop = { t: '거대 소행성 파괴!', c: '#ffe27a', l: 80 };
+      for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + rnd(-.2, .2), d = rnd(60, 150), v = rnd(2.4, 4.2), r = rnd(15, 27); this.addRock(e.x + Math.cos(a) * d, r, { y: e.y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, ay: .05, vr: rnd(-.09, .09), hp: ET.roid.hp * this.F * .25 }); } // 조각들이 사방으로 튀었다가 떨어져요
+      return; }
     if (e.type === 'roid') { if (e.r >= 36) for (const k of [-1, 1]) this.addRock(e.x + k * 14, 18, { y: e.y, vx: k * 1.6, vy: 2.4 }); if (Math.random() < .5) this.drop(e.x, e.y, 'gem'); return; }
     if (e.type === 'splitter') for (let i = -1; i <= 1; i++) this.addE('mini', e.x + i * 18, e.y, { vy: 2.8 + Math.abs(i) * .3 });
     if (e.boss) { this.boss = null; this.shake = 26; this.flash = 14; this.eb = []; this.hz = []; for (let i = 0; i < 10; i++) this.drop(e.x + rnd(-80, 80), e.y + rnd(-50, 50), 'gem'); this.drop(e.x - 24, e.y, 'heart'); this.drop(e.x + 24, e.y, 'heart'); this.later(60, () => this.roundClear()); return; }
@@ -590,7 +592,8 @@ export class Story extends Base {
     const r = Math.random(), rate = (e.type === 'tank' ? .24 : e.type === 'mini' ? .004 : .028) * (this.si === 8 ? (this.round <= 4 ? 1.6 : 1.35) : 1); // 9스테이지는 몬스터가 적은 만큼 오브가 더 잘 나와요
     if (r < rate) this.drop(e.x, e.y, 'orb'); else if (r < .34) this.drop(e.x, e.y, 'gem');
   }
-  drop(x, y, k) { this.items.push({ x, y, k, vy: -1.5, t: 0 }); }
+  get full() { return UP.every(k => this.bf[k] >= BUFFS[k].max); } // 강화를 모두 끝냈는지
+  drop(x, y, k) { if (k === 'orb' && this.full) k = 'gem'; this.items.push({ x, y, k, vy: -1.5, t: 0 }); }
   chain(from, n, dmg) { let cur = from; const hit = new Set([from]); for (let i = 0; i < n; i++) { let b = null, bd = 160 * 160; for (const e of this.E) { if (e.dead || hit.has(e)) continue; const d = d2(cur, e); if (d < bd) { bd = d; b = e; } } if (!b) break; this.fx.bolt(cur.x, cur.y, b.x, b.y, '#dfe6ff', 8); this.hitE(b, dmg * .8); hit.add(b); cur = b; } }
   get alive() { return this.state !== 'end' && this.state !== 'dead'; }
   // 부활의 영약: 최대 체력의 절반(올림)으로 되살아나 잠깐 무적으로 이어서 진행
@@ -659,7 +662,7 @@ export class Story extends Base {
     for (const e of this.E) {
       if (e.dead) continue; const f = this.frozen > 0 ? 0 : e.slow > 0 ? (e.slow--, .45) : 1; if (f) this.upE(e, f); if (e.fl > 0) e.fl--;
       if (!e.boss && (e.y > H + 60 + (e.rock ? e.r : 0) || (e.type !== 'bomber' && (e.x < -140 || e.x > W + 140)))) { e.dead = 1; continue; }
-      if (this.alive && d2(e, P) < (e.r + 12) ** 2) { this.hurtMe(); if (!e.boss) this.hitE(e, 6 * this.gun.dmg); }
+      if (this.alive && d2(e, P) < (e.r + 12) ** 2) { const v = P.inv; this.hurtMe(); if (e.big && !v) P.inv = 240; if (!e.boss) this.hitE(e, 6 * this.gun.dmg); }
     }
     this.E = this.E.filter(e => !e.dead);
     // 적 탄: 휘는 탄(av), 가속탄(ac), 분열탄(st2), 유도탄(ho)
