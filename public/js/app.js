@@ -528,16 +528,18 @@ async function adminPage() {
   const list = el('div', 'ulist', '<p class="muted">불러오는 중…</p>');
   body.append(el('p', 'muted', '관리자 계정은 모든 드래곤과 스테이지가 열려 있어 바로 테스트할 수 있어요.'), q, list); show(s);
   let users = [];
-  const draw = () => { const k = q.value.trim().toLowerCase(); const f = users.filter(u => !k || String(u.nick).toLowerCase().includes(k) || String(u.name).toLowerCase().includes(k));
-    list.innerHTML = f.length ? `<table><thead><tr><th>닉네임</th><th>이름</th><th>포인트</th><th>드래곤</th><th>스토리</th><th>대전</th></tr></thead><tbody>${f.map(u => `<tr data-u="${esc(u.uid)}"><td>${esc(u.nick)}</td><td>${esc(u.name)}</td><td class="n">${fmt(u.points)}</td><td class="n">${Object.keys(u.dragons || {}).length}</td><td class="n">${(u.story && u.story.clr) || 0}</td><td class="n">${fmt(u.pvp && u.pvp.r)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">유저가 없어요.</p>'; };
+  const draw = () => { const k = q.value.trim().toLowerCase(); const f = users.filter(u => !k || String(u.nick).toLowerCase().includes(k) || String(u.name).toLowerCase().includes(k)).sort((a, b) => (b.created || 0) - (a.created || 0)); // 최근 가입 순
+    list.innerHTML = f.length ? `<table><thead><tr><th>닉네임</th><th>이름</th><th>가입일</th><th>포인트</th><th>드래곤</th><th>스토리</th><th>대전</th></tr></thead><tbody>${f.map(u => `<tr data-u="${esc(u.uid)}"><td>${esc(u.nick)}</td><td>${esc(u.name)}</td><td>${joined(u)}</td><td class="n">${fmt(u.points)}</td><td class="n">${Object.keys(u.dragons || {}).length}</td><td class="n">${gLabel(topG(u.story, u.chal))}</td><td class="n">${fmt(u.pvp && u.pvp.r)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">유저가 없어요.</p>'; };
   q.oninput = draw;
   list.onclick = e => { const tr = e.target.closest('tr[data-u]'); if (tr) editUser(users.find(u => u.uid === tr.dataset.u), async () => { users = await B.listUsers(); draw(); }); };
   try { users = await B.listUsers(); draw(); } catch (e) { list.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
+// 가입 날짜 (한국 시간)
+const joined = (u, full) => { if (!u.created) return '-'; const o = { timeZone: 'Asia/Seoul', year: full ? 'numeric' : '2-digit', month: '2-digit', day: '2-digit' }; if (full) Object.assign(o, { hour: '2-digit', minute: '2-digit', hour12: false }); return new Date(u.created).toLocaleString('ko-KR', o); };
 function editUser(u, reload) {
   const sty = { p: Object.assign({}, u.story && u.story.p), best: (u.story && u.story.best) || 0 }, pv = Object.assign({ r: 1000, w: 0, l: 0 }, u.pvp), dr = Object.assign({}, u.dragons);
   const num = (k, v, l, max) => `<label>${l}<input type="number" min="0" ${max ? `max="${max}"` : ''} data-k="${k}" value="${v}"></label>`;
-  const inner = el('div', 'edit', `<button class="x" aria-label="닫기">×</button><h3>${esc(u.nick)} <small>${esc(u.name)}</small></h3>
+  const inner = el('div', 'edit', `<button class="x" aria-label="닫기">×</button><h3>${esc(u.nick)} <small>${esc(u.name)}</small></h3><p class="muted">가입일 ${joined(u, true)}</p>
     <div class="fields">${num('points', u.points || 0, '포인트')}${STAGES.map((st, i) => num('p' + (i + 1), sty.p[i + 1] || 0, `${i + 1}스테이지 최고 라운드`, 20)).join('')}${CHAL.filter(c => c.ready).map(c => num('c' + c.s, (u.chal || {})[c.s] || 0, `${c.s}스테이지 최고 라운드 (챌린저스)`, CH_ROUNDS)).join('')}${num('best', sty.best, '스토리 최고 점수')}${num('ic', (u.items && u.items.charge) || 0, '필살기 쿠키 개수')}${num('ir', (u.items && u.items.revive) || 0, '부활의 영약 개수')}${num('r', pv.r, '대전 점수')}${num('w', pv.w, '승')}${num('l', pv.l, '패')}</div>
     <div class="dtools"><b>보유 드래곤</b><button class="btn sm" data-a="all">전체 지급</button><button class="btn sm ghost" data-a="none">전체 회수</button></div>
     <div class="dchk">${TIERS.map((t, ti) => `<div><h4 style="color:${t.c}">${t.n}</h4>${DRAGONS.filter(d => d.tier === ti).map(d => `<label><input type="checkbox" data-d="${d.id}" ${dr[d.id] ? 'checked' : ''}>${esc(d.name)}</label>`).join('')}</div>`).join('')}</div>
