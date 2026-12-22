@@ -1,5 +1,5 @@
 // 드래곤플라이 — 화면과 흐름
-import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, STAGES, ROUNDS, UNLOCK, PTS_MUL, CHAL, CH_ROUNDS, CH_FEE, UI, dragonStats, tierStart, gOf, gLabel, recTier } from './data.js';
+import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, STAGES, ROUNDS, UNLOCK, PTS_MUL, CHAL, CH_ROUNDS, CH_FEE, UI, dragonStats, tierStart, gOf, gChal, gLabel, recTier } from './data.js';
 import { createBackend, isAdminNick } from './backend.js';
 import { Versus, SFX, drawDragon, sprite } from './engine.js';
 import { Story, BUFFS } from './story.js';
@@ -56,7 +56,18 @@ function custom(title, back, cls = 'forest') {
   const body = el('div', 'cbody'); s.append(head, body); return { s, body, head };
 }
 const refreshPts = () => { for (const p of box.querySelectorAll('.pts')) p.textContent = fmt(me.points) + 'P'; };
-function fixUp() { if (me && me._fix) { delete me._fix; save({ dragons: me.dragons }); } if (me && admin) { B.setLeader('story', null).catch(() => {}); B.setLeader('pvp', null).catch(() => {}); } }
+function fixUp() { if (me && me._fix) { delete me._fix; save({ dragons: me.dragons }); } if (me && admin) { B.setLeader('story', null).catch(() => {}); B.setLeader('pvp', null).catch(() => {}); } else if (me) syncLead(false); }
+/* ---------- 명예의 전당 기록: 스토리 + 챌린저스 중 가장 높은 기록, 같은 기록이면 먼저 달성한 사람이 위 ---------- */
+// rk = { g: 최고 기록, t: 달성 시각(0 = 이 기능이 생기기 전 기록), s: 예전 기록끼리 비교할 점수 }
+function topG(story, chal) { let g = 0; for (const [k, r] of Object.entries((story && story.p) || {})) if (r > 0) g = Math.max(g, gOf(+k, r)); for (const [k, r] of Object.entries(chal || {})) if (r > 0) g = Math.max(g, gChal(+k, r)); return g; }
+const T0 = Date.UTC(2026, 0, 1);
+function leadEntry(nick, rk, score) { const e = { nick, g: rk.g, score: score || 0, v: rk.g * 1e7 + (rk.t ? Math.max(0, 9999999 - Math.floor((rk.t - T0) / 60000)) : Math.min(rk.s || 0, 9999999)) }; if (rk.t) e.t = rk.t; return e; }
+async function syncLead(fresh) {
+  const g = topG(me.story, me.chal); if (admin || !g || (me.rk && me.rk.g === g)) return;
+  const legacy = !fresh && !me.rk && g < 1000, rk = { g, t: legacy ? 0 : Date.now(), s: legacy ? me.story.best || 0 : 0 };
+  try { if (!legacy) await B.setLeader('story', leadEntry(me.nick, rk, me.story.best)); await save({ rk }); } catch (e) {}
+}
+const rankSort = (tab, rows) => rows.sort((a, b) => (tab ? (b.r || 0) - (a.r || 0) : (b.g || 0) - (a.g || 0)) || (a.t || 0) - (b.t || 0) || (tab ? 0 : (b.v || 0) - (a.v || 0)));
 function normalize(p) { p.chal = Object.assign({}, p.chal); p.points = p.points || 0; p.dragons = p.dragons || {}; p.story = { p: Object.assign({}, p.story && p.story.p), best: (p.story && p.story.p && p.story.best) || 0 }; for (let i = 0; i < 8; i++) if (!p.dragons[i]) { p.dragons[i] = Date.now(); p._fix = 1; } p.pvp = Object.assign({ r: 1000, w: 0, l: 0 }, p.pvp); p.items = p.items || {}; p.names = p.names || {}; if (!isAdminNick(p.nick) && !p.dragons[p.sel]) p.sel = +Object.keys(p.dragons)[0] || 0; if (p.sel == null) p.sel = 0; return p; }
 
 /* ---------- 로그인 · 회원가입 ---------- */
@@ -259,7 +270,7 @@ async function storyEnd(s, stage, start, id, r, used) {
   if (s._ended) return; s._ended = true;
   if (stage >= 8) { // 챌린저스: 기록만 남고 포인트는 없어요
     const old = (me.chal || {})[stage] || 0, i = stage - 8;
-    if (r.cleared > old) await save({ ['chal/' + stage]: r.cleared });
+    if (r.cleared > old) { await save({ ['chal/' + stage]: r.cleared }); await syncLead(true); }
     resultPanel(s, { title: r.done ? '챌린저스 정복!' : r.quit ? '도전 종료' : '게임 종료', cls: r.done ? 'win' : 'lose',
       lines: [`<span class="rl">이번 기록</span> <b>${r.cleared >= 1 ? `${stage}-${r.cleared}` : '1라운드 실패'}</b> <small>점수 ${fmt(r.score)}</small>`,
         `<span class="rl">최고 기록</span> <b>${Math.max(old, r.cleared) ? `${stage}-${Math.max(old, r.cleared)}` : '-'}</b>${r.cleared > old ? ' <small class="gold">갱신!</small>' : ''}`,
@@ -274,8 +285,7 @@ async function storyEnd(s, stage, start, id, r, used) {
   const patch = { points: me.points + pts, 'story/best': Math.max(me.story.best || 0, r.score) };
   if (r.cleared > old) patch['story/p/' + stage] = r.cleared;
   await save(patch);
-  const P = me.story.p || {}; let maxG = 0; for (const k in P) if (P[k] > 0) maxG = Math.max(maxG, gOf(+k, P[k]));
-  if (maxG > 0 && !admin) { try { await B.setLeader('story', { nick: me.nick, g: maxG, score: me.story.best, v: maxG * 1e7 + Math.min(me.story.best, 9999999) }); } catch (e) {} }
+  await syncLead(true);
   const opened = stage < 6 && old < UNLOCK && r.cleared >= UNLOCK;
   const btns = [];
   if (opened || (r.done && stage < 6)) btns.push([`${stage + 1}스테이지로`, () => roundModalAfter(stage), 'big']);
@@ -362,9 +372,9 @@ async function startVersus(rid, room, isHost) {
     if (bot) pts = win ? 150 : 50;
     else { pts = win ? 800 : 200; dr = win ? 30 : -15; }
     const patch = { points: me.points + pts };
-    if (!bot) { patch['pvp/r'] = Math.max(0, me.pvp.r + dr); patch[win ? 'pvp/w' : 'pvp/l'] = (me.pvp[win ? 'w' : 'l'] || 0) + 1; }
+    if (!bot) { patch['pvp/r'] = Math.max(0, me.pvp.r + dr); if (patch['pvp/r'] !== me.pvp.r) patch['pvp/t'] = Date.now(); patch[win ? 'pvp/w' : 'pvp/l'] = (me.pvp[win ? 'w' : 'l'] || 0) + 1; }
     await save(patch);
-    if (!bot && !admin) { try { await B.setLeader('pvp', { nick: me.nick, r: me.pvp.r, w: me.pvp.w, l: me.pvp.l }); } catch (e) {} }
+    if (!bot && !admin) { try { await B.setLeader('pvp', { nick: me.nick, r: me.pvp.r, w: me.pvp.w, l: me.pvp.l, t: me.pvp.t || 0 }); } catch (e) {} }
     setTimeout(() => resultPanel(s, { title: win ? '승리!' : '패배…', cls: win ? 'win' : 'lose',
       lines: [r.left ? '상대가 나갔어요.' : `${esc(me.nick)} vs ${esc(oppNick)}`, `보상 <b class="gold">+${fmt(pts)}P</b>${bot ? '' : ` · 대전 점수 <b>${dr > 0 ? '+' : ''}${dr}</b> (${fmt(me.pvp.r)}점)`}`],
       buttons: [[bot ? '다시 연습' : '로비로', bot ? () => startVersus(null, null, false) : lobby, 'big'], ['시작 화면', menu, 'ghost']] }), 900);
@@ -395,8 +405,8 @@ async function hof(tab) {
   };
   show(s); draw();
   try {
-    rows = (await B.top(mode)).filter(e => !isAdminNick(e.nick)); draw();
-    const r = admin ? null : await B.rank(mode);
+    rows = rankSort(tab, (await B.top(mode)).filter(e => !isAdminNick(e.nick))); draw();
+    const at = rows.findIndex(e => e.uid === B.uid), r = admin ? null : at >= 0 ? { rank: at + 1, data: rows[at] } : await B.rank(mode);
     mine.textContent = admin ? '관리자는 순위에서 빠져요' : r ? `${r.rank}위 · ${tab ? fmt(r.data.r) + '점' : gLabel(r.data.g)}` : (tab ? '대전 기록 없음' : '클리어 기록 없음');
   } catch (e) { rows = []; draw(); mine.textContent = '-'; toast(e.message); }
 }
@@ -544,12 +554,15 @@ function editUser(u, reload) {
       const v = k => Math.max(0, Math.floor(+inner.querySelector(`[data-k="${k}"]`).value || 0));
       const dragons = {}; for (const c of inner.querySelectorAll('[data-d]')) if (c.checked) dragons[c.dataset.d] = (u.dragons && u.dragons[c.dataset.d]) || Date.now();
       if (!Object.keys(dragons).length) return toast('드래곤을 하나 이상 남겨 주세요.');
-      const sp = {}; let maxG = 0; for (let i = 1; i <= 6; i++) { const r = Math.min(20, v('p' + i)); if (r) { sp[i] = r; maxG = Math.max(maxG, gOf(i, r)); } }
-      const patch = { points: v('points'), 'items/charge': v('ic'), 'items/revive': v('ir'), story: { p: sp, best: v('best') }, ...Object.fromEntries(CHAL.filter(c => c.ready).map(c => ['chal/' + c.s, Math.min(CH_ROUNDS, v('c' + c.s))])), 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
+      const sp = {}; for (let i = 1; i <= 6; i++) { const r = Math.min(20, v('p' + i)); if (r) sp[i] = r; }
+      const nc = {}; for (const c of CHAL) if (c.ready) nc[c.s] = Math.min(CH_ROUNDS, v('c' + c.s));
+      const g = topG({ p: sp }, nc), rk = !g ? null : g === topG(sty, u.chal) ? (u.rk && u.rk.g === g ? u.rk : { g, t: 0, s: sty.best }) : { g, t: Date.now(), s: 0 }; // 기록을 바꾼 경우에만 달성 시각을 새로 기록
+      const pt = v('r') === pv.r ? pv.t || 0 : Date.now();
+      const patch = { points: v('points'), 'items/charge': v('ic'), 'items/revive': v('ir'), story: { p: sp, best: v('best') }, ...Object.fromEntries(Object.entries(nc).map(([k, r]) => ['chal/' + k, r])), rk, 'pvp/t': pt, 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
       if (!dragons[u.sel]) patch.sel = +Object.keys(dragons)[0];
       await B.save(patch, u.uid);
-      await B.setLeader('story', maxG > 0 && !isAdminNick(u.nick) ? { nick: u.nick, g: maxG, score: v('best'), v: maxG * 1e7 + Math.min(v('best'), 9999999) } : null, u.uid);
-      await B.setLeader('pvp', !isAdminNick(u.nick) && (v('w') + v('l') > 0 || v('r') !== 1000) ? { nick: u.nick, r: v('r'), w: v('w'), l: v('l') } : null, u.uid);
+      await B.setLeader('story', rk && !isAdminNick(u.nick) ? leadEntry(u.nick, rk, v('best')) : null, u.uid);
+      await B.setLeader('pvp', !isAdminNick(u.nick) && (v('w') + v('l') > 0 || v('r') !== 1000) ? { nick: u.nick, r: v('r'), w: v('w'), l: v('l'), t: pt } : null, u.uid);
       if (u.uid === B.uid) apply(me, patch);
       toast('저장했어요.'); m.remove(); refreshPts(); reload();
     } catch (x) { toast(x.message); } finally { busy(false); }
