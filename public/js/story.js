@@ -65,7 +65,7 @@ const BOSS = [
   null,
   // 8스테이지: 빠르게 날아다니는 보스들 (dash: 돌진, split: 분열탄, galaxy: 소용돌이, starfall: 별똥별, barrage: 연사, wallb: 장벽)
   { mid: { draw: 'cometboss', pats: ['barrage', 'split', 'dash', 'starfall'] }, fin: { draw: 'orbiter', pats: ['dash', 'split', 'galaxy', 'barrage', 'starfall', 'split', 'wallb', 'dash'] } },
-  // 9스테이지: 최종 보스는 돌진(dive)이 끝날 때마다 3초 동안 잠들어요
+  // 9스테이지: 최종 보스는 돌진(dive)이 끝날 때마다 4초 동안 잠들어요
   { mid: { draw: 'krag', pats: ['rockfan', 'quake', 'meteors', 'split'] }, fin: { draw: 'teratos', pats: ['rockfan', 'quake', 'dive', 'helix', 'meteors', 'dive', 'split', 'belt', 'dive'] } }
 ];
 BOSS[6] = BOSS[5];
@@ -246,7 +246,7 @@ export class Story extends Base {
   get g() { return gOf(this.S, Math.max(1, this.round)); }
   get F() { return this.ch ? chF(Math.max(1, this.round)) * (this.st.hm || 1) * (this.si === 8 && this.round <= 4 ? .8 : 1) : hpF(this.S, Math.max(1, this.round)); }
   get es() { return 2.5 + this.lv * .36 + this.round * (this.ch ? .09 : .05); }
-  get rm() { return this.ch ? (.75 + this.round * .03) * (this.si === 8 ? .9 : 1) : 1 + this.lv * .18 + this.round * .028; }
+  get rm() { return this.ch ? (.75 + this.round * .03) * (this.si === 8 ? (this.megaSeen ? .9 : 1.02) : 1) : 1 + this.lv * .18 + this.round * .028; }
   onKey(e) { if (e.code === 'KeyX' || e.code === 'KeyK') this.special(); if (e.code === 'KeyP' || e.code === 'Escape') this.o.onPause && this.o.onPause(); }
   // ---- 필살기용 world 인터페이스
   pos() { return this.pl; }
@@ -259,7 +259,7 @@ export class Story extends Base {
   clone(o, f) { this.pl.clone = f; }
   spawn(o, l) { this.pb.push(...l); }
   special() { if (!this.alive || this.paused || this.gauge < 100) return; this.gauge = 0; this.spMul = (1 + .12 * this.bf.atk) * 1.4; castSpecials(this.D.sp, 'me', this, this.D, Math.random, this.o.cutin);
-    for (const e of this.E) if (e.big && !e.dead && e.y > -e.r) this.later(24, () => this.hitE(e, e.mhp * .4)); } // 거대 소행성은 필살기에 크게 부서져요
+    for (const e of this.E) if (e.big && !e.dead) this.later(24, () => this.hitE(e, e.mhp * .55)); } // 거대 소행성은 필살기에 크게 부서져요
 
   /* ---- 라운드 진행 ---- */
   nextRound() {
@@ -377,7 +377,7 @@ export class Story extends Base {
       case 'splitter': e.y += e.vy * f; e.x = e.x0 + Math.sin(e.t * .03) * 30; if (this.si >= 2 && e.ft >= e.rt && e.y > 40) { e.ft = 0; for (let i = 0; i < 6; i++) this.eshot(e.x, e.y, i / 6 * TAU, es * .7); } break;
       case 'mini': e.y += e.vy * f; e.x += clamp(this.pl.x - e.x, -1, 1) * .7 * f; break;
       case 'bomber': e.x += e.vx * f; e.y += Math.sin(e.t * .05) * .5; if (e.ft >= e.rt && e.x > 20 && e.x < W - 20) { e.ft = 0; this.eb.push({ x: e.x, y: e.y + 16, vx: 0, vy: 1.8, r: 9, k: 'bomb', t: 0 }); } if (e.x < -60 || e.x > W + 60) e.dead = 1; break;
-      case 'roid': case 'mega': if (e.ay && e.vy < 4) e.vy += e.ay * f; e.x += e.vx * f; e.y += e.vy * f; e.rot += e.vr * f; break;
+      case 'roid': case 'mega': if (e.ga) { e.vy += e.ga * f; if (this.T % 3 === 0) { const k = rnd(-.95, .95); this.fx.p.push({ k: 0, x: e.x + k * e.r, y: e.y + Math.sqrt(1 - k * k) * e.r * (Math.random() < .5 ? 1 : -1), vx: k * .6, vy: rnd(-5, -3), c: Math.random() < .5 ? '#ffb35a' : '#a8806e', l: 34, ml: 34, r: rnd(2, 5) }); } } if (e.ay && e.vy < 4) e.vy += e.ay * f; e.x += e.vx * f; e.y += e.vy * f; e.rot += e.vr * f; break;
       case 'boss': this.upBoss(e, f); break;
     }
   }
@@ -454,13 +454,14 @@ export class Story extends Base {
   // ---- 9스테이지 소행성 ----
   addRock(x, r, o) { const n = 9 + (r > 40 ? 4 : 0); return this.addE('roid', x, -r - 20, Object.assign({ rock: 1, r, hp: ET.roid.hp * this.F * (r / 30) ** 1.5, vx: rnd(-.6, .6), vy: rnd(2.6, 3.6) + this.round * .08, rot: rnd(0, TAU), vr: rnd(-.03, .03), sh: [...Array(n)].map(() => rnd(.8, 1.08)), cr: [...Array(r > 40 ? 7 : 3)].map(() => [rnd(0, TAU), rnd(.15, .62), rnd(.12, .24)]) }, o)); }
   megaWarn() { // 거대 소행성: 다른 소행성과 같은 경고 표시만 나와요
-    if (!this.alive) return; this.gauge = Math.max(this.gauge, 80);
+    if (!this.alive) return; this.gauge = Math.max(this.gauge, 90);
     this.hz.push({ k: 'rw', x: W / 2, t: 0, warn: 70, r: ET.mega.r, big: 1 });
   }
   // 체력은 지금 화력에 맞춰 정해요: 화면을 꽉 막고 내려와서, 닿기 전에 필살기까지 써서 부숴야 해요
   addMega(x) {
+    this.megaSeen = 1; this.gauge = Math.max(this.gauge, 90); // 부딪히면 즉사라서 필살기를 곧 쓸 수 있게 해 줘요
     const B = this.bf, n = 1 + B.multi, dps = this.gun.dmg * (1 + .12 * B.atk) * (n > 1 ? .8 * n : 1) * 60 / Math.max(3, Math.round(this.gun.rate * Math.pow(.9, B.spd)));
-    return this.addRock(x, ET.mega.r, { type: 'mega', big: 1, hp: dps * 33, y: -ET.mega.r - 20, vx: 0, vy: .7, vr: (Math.random() < .5 ? -1 : 1) * .0025, sh: [...Array(22)].map(() => rnd(.965, 1)), cr: [...Array(13)].map(() => [rnd(0, TAU), rnd(.12, .82), rnd(.05, .15)]), sc: ET.mega.sc, g: 0 });
+    return this.addRock(x, ET.mega.r, { type: 'mega', big: 1, hp: dps * 33, y: -ET.mega.r - 20, vx: 0, vy: .7, ga: .0004, vr: (Math.random() < .5 ? -1 : 1) * .0025, sh: [...Array(22)].map(() => rnd(.965, 1)), cr: [...Array(13)].map(() => [rnd(0, TAU), rnd(.12, .82), rnd(.05, .15)]), sc: ET.mega.sc, g: 0 });
   }
   drawRock(c, e) {
     const R = e.r, n = e.sh.length, F = e.fl > 0 && !e.big && this.T % 6 < 3; c.save(); c.translate(e.x, e.y);
@@ -481,13 +482,13 @@ export class Story extends Base {
     this.emN = (this.emN || 0) + 1; const m = this.emN % 2 ? 'helix' : 'bounce';
     this.hz.push({ k: 'em', m, x: W / 2, y: 190, t: 0, warn: 70, life: 370, n: 0 }); this.emT = 780; this.banner = { t: '', s: m === 'helix' ? '이중 나선 탄막!' : '반사탄! 벽에서 튕겨 나와요!', l: 80 }; SFX.tone(700, .4, 'triangle', .05, 1100);
   }
-  // 9스테이지 보스: 크라그(중간), 테라토스(최종 · 패턴 3개 → 3초 수면)
+  // 9스테이지 보스: 크라그(중간), 테라토스(최종 · 패턴 3개 → 4초 수면)
   upBossRock(e, f) {
     const fin = e.fin, P = this.pl, es = this.es, hpr = e.hp / e.mhp, ph = fin ? (hpr < .3 ? 3 : hpr < .6 ? 2 : 1) : hpr < .45 ? 2 : 1, home = fin ? 205 : 190;
     if (e.pt === undefined) { e.pt = 0; e.pi = 0; e.n = 0; e.sleep = 0; }
     if (fin && e.sleep > 0) { // 수면: 움직이지도 쏘지도 않고, 받는 피해가 커져요
       e.sleep--; e.y += (home + 14 - e.y) * .06;
-      if (e.sleep <= 0) { this.banner = { t: '', s: '테라토스가 깨어났어요!', l: 70 }; this.shake = 12; SFX.tone(80, .7, 'sawtooth', .07, 150); for (let i = 0; i < 16; i++) this.eshot(e.x, e.y, i / 16 * TAU, es * .7, { r: 8, k: 'rock' }); e.ph = -30; }
+      if (e.sleep <= 0) { this.shake = 12; SFX.tone(80, .7, 'sawtooth', .07, 150); for (let i = 0; i < 16; i++) this.eshot(e.x, e.y, i / 16 * TAU, es * .7, { r: 8, k: 'rock' }); e.ph = -30; }
       return;
     }
     if (ph !== e.phase) { if (e.phase) { this.banner = { t: '', s: fin ? (ph === 3 ? '테라토스의 껍질이 달아올라요!' : '테라토스가 분노했어요!') : '크라그가 분노했어요!', l: 100 }; this.shake = 14; SFX.tone(120, .6, 'sawtooth', .06, 60); } e.phase = ph; }
@@ -502,7 +503,7 @@ export class Story extends Base {
     if (e.bt === undefined) e.bt = rnd(600, 900); if ((e.bt -= f) <= 0) { e.bt = rnd(1080, 1500); const k = Math.random() < .5 ? 1 : -1, by = e.y + (fin ? 60 : 20); this.bounceShot(e.x, by, k); this.later(45, () => { if (!e.dead && !(e.sleep > 0) && !e.dive) this.bounceShot(e.x, by, -k); }); }
     const tx = W / 2 + Math.sin(e.t * (fin ? .009 : .016)) * (fin ? 85 : 150); e.x += (tx - e.x) * .05 * f; e.y += (home + Math.sin(e.t * .02) * 10 - e.y) * .06 * f;
     e.pt += f; if (e.pt >= (fin ? [0, 230, 215, 200][ph] : 230)) { e.pt = 0; e.ph = 0; const was = e.pats[e.pi % e.pats.length]; e.pi++; if (fin && was === 'dive') { // 돌진이 끝나면 → 수면
-      e.sleep = 180; for (const b of this.eb) this.fx.part(b.x, b.y, '#ffe27a', 1, 1, 14, 2); this.eb = []; this.hz = []; this.banner = { t: '', s: '보스가 잠들었어요! 지금 공격하세요!', l: 100 }; SFX.tone(520, .6, 'sine', .06, 200); return; } }
+      e.sleep = 240; for (const b of this.eb) this.fx.part(b.x, b.y, '#ffe27a', 1, 1, 14, 2); this.eb = []; this.hz = []; SFX.tone(520, .6, 'sine', .06, 200); return; } }
     const pat = e.pats[e.pi % e.pats.length]; e.ph += f;
     if (pat === 'dive') { e.dive = { t: 0, warn: ph === 3 ? 46 : 58, x: clamp(P.x, 132, W - 132) }; SFX.tone(200, .5, 'sawtooth', .06, 500); return; }
     const iv = { rockfan: 58, quake: 77, helix: 14, bounce: 62, spiral: 7, meteors: 32, belt: 86, split: 82 }[pat] * (ph === 3 ? .78 : ph === 2 ? .88 : 1);
@@ -662,7 +663,8 @@ export class Story extends Base {
     for (const e of this.E) {
       if (e.dead) continue; const f = this.frozen > 0 ? 0 : e.slow > 0 ? (e.slow--, .45) : 1; if (f) this.upE(e, f); if (e.fl > 0) e.fl--;
       if (!e.boss && (e.y > H + 60 + (e.rock ? e.r : 0) || (e.type !== 'bomber' && (e.x < -140 || e.x > W + 140)))) { e.dead = 1; continue; }
-      if (this.alive && d2(e, P) < (e.r + 12) ** 2) { const v = P.inv; this.hurtMe(); if (e.big && !v) P.inv = 240; if (!e.boss) this.hitE(e, 6 * this.gun.dmg); }
+      if (this.alive && d2(e, P) < (e.big ? e.r * .97 + 4 : e.r + 12) ** 2) { if (e.big) { P.inv = 0; P.hp = 1; } this.hurtMe(); // 거대 소행성에 부딪히면 즉사
+        if (!e.boss) this.hitE(e, 6 * this.gun.dmg); }
     }
     this.E = this.E.filter(e => !e.dead);
     // 적 탄: 휘는 탄(av), 가속탄(ac), 분열탄(st2), 유도탄(ho)
@@ -817,7 +819,7 @@ export class Story extends Base {
         c.fillStyle = '#1a0a10'; c.beginPath(); c.moveTo(-36, -14); c.lineTo(36, -14); c.lineTo(28, 10); c.lineTo(-28, 10); c.fill(); for (const k of [-1, 1]) { c.fillStyle = rage ? '#ff3b3b' : '#ffe27a'; c.beginPath(); c.arc(k * 15 + Math.cos(a) * 3, -2 + Math.sin(a) * 3, 7, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(k * 15 + Math.cos(a) * 5, -2 + Math.sin(a) * 5, 2.6, 0, TAU); c.fill(); }
         c.fillStyle = '#1a0a10'; for (let i = 0; i < 4; i++) c.fillRect(-20 + i * 11, 24, 7, 9); break; }
       case 'teratos': { // 운석 거북 테라토스: 잠들면 껍질이 벌어지며 푸른 핵이 드러나요
-        const zz = e.sleep > 0, br = Math.sin(t * (zz ? .05 : .09)), op = zz ? Math.min(1, (180 - e.sleep) / 16, e.sleep / 10) : 0, hot = e.phase === 3 ? '#ff3b2a' : '#ff8a3a';
+        const zz = e.sleep > 0, br = Math.sin(t * (zz ? .05 : .09)), op = zz ? Math.min(1, (240 - e.sleep) / 16, e.sleep / 10) : 0, hot = e.phase === 3 ? '#ff3b2a' : '#ff8a3a';
         for (const [kx, ky] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.save(); c.translate(kx * 84, ky * 58); c.rotate(kx * (.5 * ky + (zz ? 0 : Math.sin(t * .06 + ky) * .22))); c.beginPath(); c.ellipse(kx * 30, ky * 8, 42, 19, 0, 0, TAU); c.fillStyle = B(0, '#6d7a5c'); c.fill(); c.strokeStyle = OL; c.lineWidth = 3.5; c.stroke(); c.fillStyle = B(0, '#90a078'); for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(kx * (18 + i * 14), ky * 8 - 4, 4, 0, TAU); c.fill(); } c.restore(); }
         c.save(); c.translate(0, 104 + (zz ? 10 : br * 4)); orb(c, 0, 0, 42, 36, B(0, '#8a9a70'), fl, 3.5); c.fillStyle = B(0, '#6d7a5c'); c.beginPath(); c.arc(-14, -20, 6, 0, TAU); c.arc(12, -22, 5, 0, TAU); c.fill();
         if (zz) { c.strokeStyle = OL; c.lineWidth = 4; c.lineCap = 'round'; for (const k of [-1, 1]) { c.beginPath(); c.arc(k * 18, 0, 9, .2, Math.PI - .2); c.stroke(); } c.beginPath(); c.arc(0, 18, 5 + br * 2, 0, TAU); c.fillStyle = '#3a1a20'; c.fill(); }
@@ -829,7 +831,7 @@ export class Story extends Base {
         c.strokeStyle = zz ? 'rgba(120,200,255,.55)' : hot; c.lineWidth = 5; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { const an = i / 6 * TAU + .5; c.beginPath(); c.moveTo(Math.cos(an) * 40, Math.sin(an) * 36); c.lineTo(Math.cos(an + .14) * 64, Math.sin(an + .14) * 58); c.lineTo(Math.cos(an - .04) * 88, Math.sin(an - .04) * 78); c.stroke(); }
         if (op > 0) { glow(c, 0, 0, 90 * op, '#5fd8ff', .75); const cg = c.createRadialGradient(-8, -8, 2, 0, 0, 34); cg.addColorStop(0, '#fff'); cg.addColorStop(.5, '#7fe8ff'); cg.addColorStop(1, '#1a7ad0'); c.fillStyle = cg; c.beginPath(); c.arc(0, 0, (30 + br * 3) * op, 0, TAU); c.fill(); c.strokeStyle = '#eaffff'; c.lineWidth = 3; c.stroke(); }
         for (let i = 0; i < 6; i++) { const an = i / 6 * TAU, d = 20 + op * 24; c.save(); c.translate(Math.cos(an) * d, Math.sin(an) * d); c.rotate(an); poly(c, [[-15, -14], [10, -19], [21, 0], [10, 19], [-15, 14]], B(0, i % 2 ? '#8f6f7c' : '#7d5f70'), fl, 3); c.restore(); }
-        if (zz) { c.textAlign = 'center'; c.textBaseline = 'middle'; for (let i = 0; i < 3; i++) { const q = ((t * .012 + i / 3) % 1); c.globalAlpha = 1 - q; c.font = `${22 + q * 22 | 0}px ${FONT}`; c.lineWidth = 5; c.strokeStyle = '#0a1236'; c.strokeText('Z', 62 + q * 46, 70 - q * 90); c.fillStyle = '#bfeaff'; c.fillText('Z', 62 + q * 46, 70 - q * 90); } c.globalAlpha = 1; bar(c, -60, -122, 120, 9, e.sleep / 180, '#7fe8ff', '#0009'); }
+        if (zz) { c.textAlign = 'center'; c.textBaseline = 'middle'; for (let i = 0; i < 3; i++) { const q = ((t * .012 + i / 3) % 1); c.globalAlpha = 1 - q; c.font = `${22 + q * 22 | 0}px ${FONT}`; c.lineWidth = 5; c.strokeStyle = '#0a1236'; c.strokeText('Z', 62 + q * 46, 70 - q * 90); c.fillStyle = '#bfeaff'; c.fillText('Z', 62 + q * 46, 70 - q * 90); } c.globalAlpha = 1; bar(c, -60, -122, 120, 9, e.sleep / 240, '#7fe8ff', '#0009'); }
         break; }
       case 'cometboss': { // 유성 사냥꾼 코메타: 얼음 혜성 + 꼬리
         const vx = e.trail && e.trail[3] ? e.x - e.trail[3].x : 0, vy = e.trail && e.trail[3] ? e.y - e.trail[3].y : 1, ta = Math.atan2(vy, vx) + Math.PI;
