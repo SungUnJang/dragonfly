@@ -213,7 +213,7 @@ class Ground {
 export class Story extends Base {
   // o: { dragon, stage(1~6), items, dname, onEnd, onHud, onPause, onChoice(cards, pick, title), cutin }
   constructor(cv, o) {
-    super(cv); this.o = o; this.D = DRAGONS[o.dragon]; this.S = o.stage; this.ch = o.stage >= 8; this.si = this.ch ? 7 : o.stage - 1; this.lv = Math.min(this.si, 5); this.R = this.ch ? CH_ROUNDS : ROUNDS; this.st = this.ch ? CHAL[o.stage - 8] : this.st; this.P = PAL[this.si]; this.bg = new Ground(this.si);
+    super(cv); this.o = o; this.D = DRAGONS[o.dragon]; this.S = o.stage; this.ch = o.stage >= 8; this.si = this.ch ? 7 : o.stage - 1; this.lv = Math.min(this.si, 5); this.R = this.ch ? CH_ROUNDS : ROUNDS; this.st = this.ch ? CHAL[o.stage - 8] : STAGES[this.si]; this.P = PAL[this.si]; this.bg = new Ground(this.si);
     this.gun = storyGun(this.D); this.ts = TSCALE[this.D.tier]; this.pvp = false; this.rng = Math.random;
     const it = o.items || {};
     this.bf = { atk: 0, spd: 0, multi: 0 };
