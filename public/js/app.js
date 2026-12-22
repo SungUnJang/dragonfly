@@ -57,17 +57,28 @@ function custom(title, back, cls = 'forest') {
 }
 const refreshPts = () => { for (const p of box.querySelectorAll('.pts')) p.textContent = fmt(me.points) + 'P'; };
 function fixUp() { if (me && me._fix) { delete me._fix; save({ dragons: me.dragons }); } if (me && admin) { B.setLeader('story', null).catch(() => {}); B.setLeader('pvp', null).catch(() => {}); } else if (me) syncLead(false); }
-/* ---------- 명예의 전당 기록: 스토리 + 챌린저스 중 가장 높은 기록, 같은 기록이면 먼저 달성한 사람이 위 ---------- */
-// rk = { g: 최고 기록, t: 달성 시각(0 = 이 기능이 생기기 전 기록), s: 예전 기록끼리 비교할 점수 }
+/* ---------- 명예의 전당 기록: 스토리 + 챌린저스 달성도(%), 같은 달성도면 먼저 달성한 사람이 위 ---------- */
+// rk = { c: 클리어한 라운드 수, g: 최고 진행도, t: 달성 시각(0 = 이 기능이 생기기 전 기록), s: 예전 기록끼리 비교할 점수 }
 function topG(story, chal) { let g = 0; for (const [k, r] of Object.entries((story && story.p) || {})) if (r > 0) g = Math.max(g, gOf(+k, r)); for (const [k, r] of Object.entries(chal || {})) if (r > 0) g = Math.max(g, gChal(+k, r)); return g; }
 const T0 = Date.UTC(2026, 0, 1);
-function leadEntry(nick, rk, score) { const e = { nick, g: rk.g, score: score || 0, v: rk.g * 1e7 + (rk.t ? Math.max(0, 9999999 - Math.floor((rk.t - T0) / 60000)) : Math.min(rk.s || 0, 9999999)) }; if (rk.t) e.t = rk.t; return e; }
+// 달성도: 클리어한 라운드 수 ÷ 지금 열려 있는 전체 라운드 수 (스토리 6×20 + 챌린저스 스테이지마다 10)
+const ALLR = STAGES.length * ROUNDS + CHAL.filter(c => c.ready).length * CH_ROUNDS;
+function cntR(story, chal) { const p = (story && story.p) || {}, h = chal || {}; let n = 0; STAGES.forEach((_, i) => { n += Math.min(ROUNDS, p[i + 1] || 0); }); for (const c of CHAL) if (c.ready) n += Math.min(CH_ROUNDS, h[c.s] || 0); return n; }
+const estR = e => e.c !== undefined ? e.c : !e.g ? 0 : e.g > 1000 ? STAGES.length * ROUNDS + (e.g - 1001) % 10 + 1 : Math.min(e.g, STAGES.length * ROUNDS); // 예전 형식 기록은 최고 진행도로 어림
+const pctR = n => { const v = Math.floor(n / ALLR * 1000) / 10; return (Number.isInteger(v) ? v : v.toFixed(1)) + '%'; };
+function leadEntry(nick, rk, score) { const e = { nick, c: rk.c, g: rk.g, score: score || 0, v: rk.c * 1e7 + (rk.t ? Math.max(0, 9999999 - Math.floor((rk.t - T0) / 60000)) : Math.min(rk.s || 0, 9999999)) }; if (rk.t) e.t = rk.t; return e; }
 async function syncLead(fresh) {
-  const g = topG(me.story, me.chal); if (admin || !g || (me.rk && me.rk.g === g)) return;
-  const legacy = !fresh && !me.rk && g < 1000, rk = { g, t: legacy ? 0 : Date.now(), s: legacy ? me.story.best || 0 : 0 };
-  try { if (!legacy) await B.setLeader('story', leadEntry(me.nick, rk, me.story.best)); await save({ rk }); } catch (e) {}
+  const c = cntR(me.story, me.chal), g = topG(me.story, me.chal), o = me.rk; if (admin || !c || (o && o.c === c)) return;
+  const keep = o && o.c === undefined && o.g === g, legacy = !fresh && !o && g < 1000; // 예전 기록은 달성 시각을 그대로 유지
+  const rk = { c, g, t: keep ? o.t || 0 : legacy ? 0 : Date.now(), s: keep ? o.s || 0 : legacy ? me.story.best || 0 : 0 };
+  try { await B.setLeader('story', leadEntry(me.nick, rk, me.story.best)); await save({ rk }); } catch (e) {}
 }
-const rankSort = (tab, rows) => rows.sort((a, b) => (tab ? (b.r || 0) - (a.r || 0) : (b.g || 0) - (a.g || 0)) || (a.t || 0) - (b.t || 0) || (tab ? 0 : (b.v || 0) - (a.v || 0)));
+// 관리자 페이지를 열면, 아직 예전 형식인 순위 기록을 달성도 형식으로 바꿔요
+async function upgradeLead(users) {
+  try { for (const e of await B.top('story')) { if (e.c !== undefined) continue; const u = users.find(x => x.uid === e.uid); if (!u || isAdminNick(u.nick)) continue; const c = cntR(u.story, u.chal); if (!c) continue;
+    const rk = { c, g: topG(u.story, u.chal), t: e.t || 0, s: (u.rk && u.rk.s) || (u.story && u.story.best) || 0 }; await B.setLeader('story', leadEntry(u.nick, rk, u.story && u.story.best), u.uid); await B.save({ rk }, u.uid); } } catch (x) {}
+}
+const rankSort = (tab, rows) => rows.sort((a, b) => (tab ? (b.r || 0) - (a.r || 0) : estR(b) - estR(a)) || (a.t || 0) - (b.t || 0) || (tab ? 0 : (b.v || 0) - (a.v || 0)));
 function normalize(p) { p.chal = Object.assign({}, p.chal); p.points = p.points || 0; p.dragons = p.dragons || {}; p.story = { p: Object.assign({}, p.story && p.story.p), best: (p.story && p.story.p && p.story.best) || 0 }; for (let i = 0; i < 8; i++) if (!p.dragons[i]) { p.dragons[i] = Date.now(); p._fix = 1; } p.pvp = Object.assign({ r: 1000, w: 0, l: 0 }, p.pvp); p.items = p.items || {}; p.names = p.names || {}; if (!isAdminNick(p.nick) && !p.dragons[p.sel]) p.sel = +Object.keys(p.dragons)[0] || 0; if (p.sel == null) p.sel = 0; return p; }
 
 /* ---------- 로그인 · 회원가입 ---------- */
@@ -399,7 +410,7 @@ async function hof(tab) {
       if (rows && !rows.length && i === 0) { layer.append(place(p, [H.cols[1][0], y0, H.cols[2][1], y1], el('div', 'hofcell', '아직 기록이 없어요'))); continue; }
       if (!e) continue;
       const nm = place(p, [H.cols[1][0], y0, H.cols[1][1], y1], el('div', 'hofcell' + (e.uid === B.uid ? ' me' : ''), esc(e.nick)));
-      const v = place(p, [H.cols[2][0], y0, H.cols[2][1], y1], el('div', 'hofcell val', tab ? `${fmt(e.r)}점` : (e.g ? gLabel(e.g) : '-')));
+      const v = place(p, [H.cols[2][0], y0, H.cols[2][1], y1], el('div', 'hofcell val', tab ? `${fmt(e.r)}점` : pctR(estR(e))));
       v.title = tab ? `${e.w || 0}승 ${e.l || 0}패` : `최고 점수 ${fmt(e.score)}점`; layer.append(nm, v);
     }
   };
@@ -407,7 +418,7 @@ async function hof(tab) {
   try {
     rows = rankSort(tab, (await B.top(mode)).filter(e => !isAdminNick(e.nick))); draw();
     const at = rows.findIndex(e => e.uid === B.uid), r = admin ? null : at >= 0 ? { rank: at + 1, data: rows[at] } : await B.rank(mode);
-    mine.textContent = admin ? '관리자는 순위에서 빠져요' : r ? `${r.rank}위 · ${tab ? fmt(r.data.r) + '점' : gLabel(r.data.g)}` : (tab ? '대전 기록 없음' : '클리어 기록 없음');
+    mine.textContent = admin ? '관리자는 순위에서 빠져요' : r ? `${r.rank}위 · ${tab ? fmt(r.data.r) + '점' : pctR(estR(r.data))}` : (tab ? '대전 기록 없음' : '클리어 기록 없음');
   } catch (e) { rows = []; draw(); mine.textContent = '-'; toast(e.message); }
 }
 
@@ -532,7 +543,7 @@ async function adminPage() {
     list.innerHTML = f.length ? `<table><thead><tr><th>닉네임</th><th>이름</th><th>가입일</th><th>포인트</th><th>드래곤</th><th>스토리</th><th>대전</th></tr></thead><tbody>${f.map(u => `<tr data-u="${esc(u.uid)}"><td>${esc(u.nick)}</td><td>${esc(u.name)}</td><td>${joined(u)}</td><td class="n">${fmt(u.points)}</td><td class="n">${Object.keys(u.dragons || {}).length}</td><td class="n">${gLabel(topG(u.story, u.chal))}</td><td class="n">${fmt(u.pvp && u.pvp.r)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">유저가 없어요.</p>'; };
   q.oninput = draw;
   list.onclick = e => { const tr = e.target.closest('tr[data-u]'); if (tr) editUser(users.find(u => u.uid === tr.dataset.u), async () => { users = await B.listUsers(); draw(); }); };
-  try { users = await B.listUsers(); draw(); } catch (e) { list.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  try { users = await B.listUsers(); draw(); upgradeLead(users); } catch (e) { list.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 // 가입 날짜 (한국 시간)
 const joined = (u, full) => { if (!u.created) return '-'; const o = { timeZone: 'Asia/Seoul', year: full ? 'numeric' : '2-digit', month: '2-digit', day: '2-digit' }; if (full) Object.assign(o, { hour: '2-digit', minute: '2-digit', hour12: false }); return new Date(u.created).toLocaleString('ko-KR', o); };
@@ -558,7 +569,7 @@ function editUser(u, reload) {
       if (!Object.keys(dragons).length) return toast('드래곤을 하나 이상 남겨 주세요.');
       const sp = {}; for (let i = 1; i <= 6; i++) { const r = Math.min(20, v('p' + i)); if (r) sp[i] = r; }
       const nc = {}; for (const c of CHAL) if (c.ready) nc[c.s] = Math.min(CH_ROUNDS, v('c' + c.s));
-      const g = topG({ p: sp }, nc), rk = !g ? null : g === topG(sty, u.chal) ? (u.rk && u.rk.g === g ? u.rk : { g, t: 0, s: sty.best }) : { g, t: Date.now(), s: 0 }; // 기록을 바꾼 경우에만 달성 시각을 새로 기록
+      const c = cntR({ p: sp }, nc), g = topG({ p: sp }, nc), same = c === cntR(sty, u.chal) && g === topG(sty, u.chal), rk = !c ? null : same ? { c, g, t: (u.rk && u.rk.t) || 0, s: u.rk ? u.rk.s || 0 : sty.best } : { c, g, t: Date.now(), s: 0 }; // 기록을 바꾼 경우에만 달성 시각을 새로 기록
       const pt = v('r') === pv.r ? pv.t || 0 : Date.now();
       const patch = { points: v('points'), 'items/charge': v('ic'), 'items/revive': v('ir'), story: { p: sp, best: v('best') }, ...Object.fromEntries(Object.entries(nc).map(([k, r]) => ['chal/' + k, r])), rk, 'pvp/t': pt, 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
       if (!dragons[u.sel]) patch.sel = +Object.keys(dragons)[0];
