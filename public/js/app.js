@@ -152,15 +152,14 @@ function chalModal(i) {
     <div class="conly"><img src="${portrait(D.id)}" alt=""><div><small>전용 드래곤</small><b>${esc(dname(D.id))}</b><span>이 스테이지는 이 드래곤으로만 도전할 수 있어요</span></div></div>
     <p class="rbest">이전 최고 기록 <b>${b ? `${S}-${b}` : '없음'}</b> <small>· 10라운드</small></p>
     <p class="cfee">도전 비용 <b>${fmt(CH_FEE)}P</b>${admin ? ' <small>(관리자 무료)</small>' : ''}<br><small>내 포인트 ${fmt(me.points)}P · 챌린저스 모드는 포인트 보상이 없어요</small></p>
-    ${(me.items.charge || 0) > 0 ? `<label class="ichk"><input type="checkbox"><img src="assets/ui/item_cookie.webp" alt="">필살기 쿠키 사용 <small>보유 ${me.items.charge}개</small></label>` : ''}
+    <p class="cnoitem">챌린저스 모드에서는 아이템을 쓸 수 없어요</p>
     <div class="rstart"><button class="btn ghost" data-a="no">취소</button><button class="btn big" data-a="go">도전 시작</button></div>`);
-  const m = modal(inner, 'statwrap'), ck = inner.querySelector('.ichk input'); if (ck) ck.onchange = () => { use.charge = ck.checked; };
+  const m = modal(inner, 'statwrap');
   m.onclick = async e => {
     const a = e.target.closest('[data-a]'); if (e.target === m || (a && a.dataset.a === 'no')) return m.remove(); if (!a) return;
     if (!owned(D.id)) return toast(`${st.only}가 있어야 도전할 수 있어요.`);
     if (me.points < fee) return toast(`포인트가 부족해요. 도전 비용은 ${fmt(CH_FEE)}P예요.`);
-    m.remove(); const patch = { points: me.points - fee }; if (use.charge) patch['items/charge'] = Math.max(0, (me.items.charge || 0) - 1);
-    await save(patch); startStory(S, D.id, use.charge ? { charge: 1 } : {});
+    m.remove(); await save({ points: me.points - fee }); startStory(S, D.id, {}); // 아이템 사용 불가
   };
 }
 function roundModal(i) {
@@ -245,6 +244,7 @@ async function startStory(stage, id, used) {
 }
 // 쓰러지면 10초 안에 부활의 영약을 쓸 수 있어요
 function deathCountdown(s, g) {
+  if (g.ch) return g.finish(); // 챌린저스: 부활의 영약 사용 불가
   const have = me.items.revive || 0, can = have > 0 && !g._revived;
   const msg = g._revived ? '부활의 영약은 한 판에 한 번만 쓸 수 있어요.' : have ? '부활의 영약을 쓰면 체력 절반으로 이어서 할 수 있어요.' : '부활의 영약이 없어요. 상점 아이템에서 살 수 있어요.';
   const m = el('div', 'result on death', `<h2>쓰러졌어요!</h2><div class="cd">10</div><p>${msg}</p><div class="rbtns"><button class="btn big" data-a="rev" ${can ? '' : 'disabled'}><img src="assets/ui/item_revive.webp" alt="">부활의 영약 사용<small>보유 ${have}개</small></button><button class="btn ghost" data-a="end">끝내기</button></div>`);

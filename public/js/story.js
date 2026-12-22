@@ -311,7 +311,7 @@ export class Story extends Base {
   }
   addBoss() {
     const fin = this.round === this.R, def = BOSS[this.si][fin ? 'fin' : 'mid'], lvl = fin ? 3 : this.round / 5;
-    const hp = (fin ? 720 * (this.si === 5 ? 1.6 : this.ch ? 1.25 : 1) : 240 * (1 + (lvl - 1) * .25)) * this.F * (this.ch ? 2 : 1); // 챌린저스 보스 체력 2배
+    const hp = (fin ? 720 * (this.si === 5 ? 1.6 : this.ch ? 1.25 * .75 : 1) : 240 * (1 + (lvl - 1) * .25)) * this.F * (this.ch ? 2 : 1); // 챌린저스 보스 체력 2배
     const e = this.addE('grunt', W / 2, -150, { type: 'boss', boss: 1, fin, draw: def.draw, pats: fin ? def.pats : def.pats.slice(0, lvl + 2), hp, r: fin ? 72 : 58, sc: fin ? 8000 * this.S : 2500 * this.S, g: 30 });
     e.mhp = hp; e.ph = 0; this.boss = e;
     this.banner = { t: fin ? '최종 보스!' : '중간 보스!', s: fin ? this.st.boss : `${this.st.mid} ${['I', 'II', 'III'][lvl - 1]}`, l: 150 };

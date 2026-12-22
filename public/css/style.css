@@ -283,3 +283,4 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .conly div{display:flex;flex-direction:column;line-height:1.3}.conly small{color:#b48cff;font-size:.72em}.conly b{font-weight:400;font-size:1.15em;color:#fff}.conly span{font-size:.72em;color:#b8c8ff}
 .cfee{margin:.4em 1em 0;text-align:center;line-height:1.45}.cfee b{font-weight:400;color:#ffd86b;font-size:1.15em}.cfee small{color:#9fb0e0;font-size:.75em}
 .chalm .ichk{margin:.5em 1em 0;color:#dfe8ff}
+.cnoitem{margin:.5em 1em 0;text-align:center;font-size:.78em;color:#ff9a9a}
