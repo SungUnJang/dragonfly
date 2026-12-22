@@ -64,7 +64,7 @@ const BOSS = [
   { mid: { draw: 'jelly', pats: ['homing', 'ring', 'gravity', 'curve', 'flower'] }, fin: { draw: 'eye', pats: ['spiral', 'fan7', 'ring', 'gravity', 'homing', 'spiral3', 'curve', 'cross', 'split'] } },
   null,
   // 8스테이지: 빠르게 날아다니는 보스들 (dash: 돌진, split: 분열탄, galaxy: 소용돌이, starfall: 별똥별, barrage: 연사, wallb: 장벽)
-  { mid: { draw: 'cometboss', pats: ['barrage', 'split', 'dash', 'starfall'] }, fin: { draw: 'orbiter', pats: ['dash', 'split', 'galaxy', 'barrage', 'starfall', 'split', 'wallb', 'dash'] } },
+  { mid: { draw: 'cometboss', pats: ['barrage', 'split', 'dash', 'starfall'] }, fin: { draw: 'orbiter', pats: ['dash', 'split', 'galaxy', 'barrage', 'starfall', 'split', 'dash'] } },
   // 9스테이지: 최종 보스는 돌진(dive)이 끝날 때마다 4초 동안 잠들어요
   { mid: { draw: 'krag', pats: ['rockfan', 'quake', 'meteors', 'split'] }, fin: { draw: 'teratos', pats: ['rockfan', 'quake', 'dive', 'helix', 'meteors', 'dive', 'split', 'belt', 'dive'] } }
 ];
@@ -538,7 +538,8 @@ export class Story extends Base {
       case 3: { const n = 1 + Math.floor(r / 6); for (let i = 0; i < n; i++) this.hz.push({ k: 'icicle', x: i === 0 && Math.random() < .5 ? P.x : rnd(20, W - 20), t: 0, warn: 40 }); this.gimT = 190 - r * 4; break; }
       case 4: if (Math.random() < .5) this.hz.push({ k: 'col', x: rnd(30, W - 30), t: 0, warn: 48, act: 30, w: 42, c: '#ff7a1a' }); else this.hz.push({ k: 'met', x: rnd(40, W - 40), y: rnd(H * .4, H - 90), t: 0, warn: 50, r: 56 }); this.gimT = 200 - r * 5; break;
       case 5: this.hz.push({ k: 'well', x: rnd(80, W - 80), y: rnd(H * .4, H * .75), t: 0, life: 200, r: 60 }); this.gimT = 560 - r * 12; break;
-      case 7: { // 우주 잔해 벽: 통과할 수 없는 벽이 틈 하나(또는 둘)를 남기고 내려와요
+      case 7: { if (r === this.R) { this.gimT = 60; break; } // 최종 보스 라운드(10)에는 벽이 나오지 않아요
+        // 우주 잔해 벽: 통과할 수 없는 벽이 틈 하나(또는 둘)를 남기고 내려와요
         const k = Math.random(), sp = 2.1 + r * .12, gw = Math.max(110, 160 - r * 5);
         if (r >= 3 && k < .25) { this.addBar(sp, gw, 0); this.addBar(sp, gw, -200); }
         else if (r >= 2 && k < .5) this.addBar(sp * .9, gw - 10, 0);
