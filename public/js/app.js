@@ -163,7 +163,7 @@ function chalSelect() {
       const [x0, y0, x1, y1] = r, cw = x1 - x0, ch = y1 - y0, lk = place(p, r, el('div', 'locked ban', `<div class="lk"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>준비 중이에요</span></div>`));
       lk.style.backgroundImage = `url(assets/ui/${U.img}.webp)`; lk.style.backgroundSize = `${U.w / cw * 100}% ${U.h / ch * 100}%`; lk.style.backgroundPosition = `${x0 / (U.w - cw) * 100}% ${y0 / (U.h - ch) * 100}%`;
     } else place(p, [r[2] - 250, r[1] + 22, r[2] - 26, r[1] + 70], el('div', 'banbadge chal' + (b >= CH_ROUNDS ? ' done' : ''), b >= CH_ROUNDS ? '정복 완료' : b ? `최고 ${st.s}-${b}` : '도전 전'));
-    hs(p, r, `${st.s}스테이지 ${st.n}`, () => st.ready ? chalModal(i) : toast(`${st.s}스테이지 ${st.n}는 준비 중이에요.`));
+    hs(p, r, `${st.s}스테이지 ${st.n}`, () => st.ready ? chalModal(i) : toast(`${st.s}스테이지 ${st.n} · 준비 중이에요.`));
   });
   show(s);
 }
