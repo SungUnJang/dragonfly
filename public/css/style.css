@@ -1,18 +1,18 @@
 /* 드래곤플라이 — 화면 꾸미기 */
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#fff;color:#fff;font-family:'Jua','Gowun Dodum',system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#808080;color:#fff;font-family:'Jua','Gowun Dodum',system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-#box{position:relative;overflow:hidden;background:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#box{position:relative;overflow:hidden;background:#808080;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:.4em;background:#6fbaf5}
 #loading b{font-size:2.4em;color:#ffe27a;text-shadow:0 .08em 0 #2c6b1c,0 0 .4em #fff8}
 #loading span{color:#fff}
 
 /* 화면 */
 .scr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.picscr{background:#fff}
+.picscr{background:#808080}
 .pic,.pic2{position:relative;background-size:100% 100%;background-repeat:no-repeat;flex:none}
 .pic2{width:88%}
 .hs{position:absolute;background:transparent;border:0;padding:0;border-radius:.8em}
