@@ -98,12 +98,12 @@ function login() {
 function eye(p, r, inp) { const b = place(p, [r[2] - 90, r[1], r[2] - 10, r[3]], el('button', 'eye', '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>')); b.type = 'button'; b.setAttribute('aria-label', '비밀번호 보기'); b.onclick = () => { inp.type = inp.type === 'password' ? 'text' : 'password'; }; }
 function signup() {
   const s = scr('picscr'), p = pic('signup', UI.signup.w, UI.signup.h); s.append(p);
-  const nm = input(p, UI.signup.inp[0], '이름'), n = input(p, UI.signup.inp[1], '닉네임 (2~10자)'), pw = input(p, UI.signup.inp[2], '비밀번호 (6자 이상)', 'password');
+  const nm = input(p, UI.signup.inp[0], '이름'), n = input(p, UI.signup.inp[1], '닉네임 (2~5자)'), pw = input(p, UI.signup.inp[2], '비밀번호 (6자 이상)', 'password');
   eye(p, UI.signup.inp[2], pw);
   hs(p, UI.signup.go, '가입하기', async () => {
     const name = nm.value.trim(), nick = n.value.trim();
     if (!name) return toast('이름을 입력해 주세요.');
-    if (nick.length < 2 || nick.length > 10) return toast('닉네임은 2~10자로 정해 주세요.');
+    if ([...nick].length < 2 || [...nick].length > 5) return toast('닉네임은 2~5자로 정해 주세요.');
     if (/[\s/.#$\[\]]/.test(nick)) return toast('닉네임에 띄어쓰기나 / . # $ [ ] 는 쓸 수 없어요.');
     if (pw.value.length < 6) return toast('비밀번호는 6자 이상이어야 해요.');
     try { busy(true); me = normalize(await B.signup(name, nick, pw.value, 0)); admin = isAdminNick(me.nick); menu(); welcome(); } catch (e) { toast(e.message); } finally { busy(false); }
@@ -286,7 +286,7 @@ function ending(s, r, old) {
   const m = el('div', 'result win ending', `<p class="e0">DRAGONFLY · FINAL SEASON</p><h2>은하의 종착점</h2><p class="e1">종말룡이 스러지고, 모든 별빛이 제자리로 돌아왔어요.<br>긴 여행을 함께해 준 드래곤들에게 고마워요.</p>
     <div class="ecrew">${crew.map(d => `<figure><img src="${portrait(d.id)}" alt=""><figcaption>${esc(dname(d.id))}</figcaption></figure>`).join('')}</div>
     <div class="etitle"><small>${first ? '새로운 칭호를 얻었어요' : '나의 칭호'}</small><b>${FTITLE}</b></div>
-    <p class="e2">${esc(me.nick)} · 점수 ${fmt(r.score)}</p><div class="rbtns"></div>`);
+    <p class="e2"><i class="ftitle">${FTITLE}</i> ${esc(me.nick)} · 점수 ${fmt(r.score)}</p><div class="rbtns"></div>`);
   for (const [t, f, c] of [['명예의 전당 보기', () => hof(0), 'big'], ['챌린저스 선택', chalSelect, 'ghost']]) { const b = el('button', 'btn ' + (c || ''), t); b.onclick = f; m.querySelector('.rbtns').append(b); }
   s.append(m); setTimeout(() => m.classList.add('on'), 30); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => SFX.tone(f, .9, 'sine', .05), i * 190));
 }
@@ -423,7 +423,7 @@ async function hof(tab) {
       if (!rows && i === 0) { layer.append(place(p, [H.cols[1][0], y0, H.cols[2][1], y1], el('div', 'hofcell', '불러오는 중…'))); continue; }
       if (rows && !rows.length && i === 0) { layer.append(place(p, [H.cols[1][0], y0, H.cols[2][1], y1], el('div', 'hofcell', '아직 기록이 없어요'))); continue; }
       if (!e) continue;
-      const nm = place(p, [H.cols[1][0], y0, H.cols[1][1], y1], el('div', 'hofcell' + (e.uid === B.uid ? ' me' : '') + (!tab && isFinal(e) ? ' fin' : ''), !tab && isFinal(e) ? `<span>${esc(e.nick)}</span><i class="ftitle">${FTITLE}</i>` : esc(e.nick)));
+      const nm = place(p, [H.cols[1][0], y0, H.cols[1][1], y1], el('div', 'hofcell' + (e.uid === B.uid ? ' me' : '') + (!tab && isFinal(e) ? ' fin' : ''), !tab && isFinal(e) ? `<i class="ftitle">${FTITLE}</i><span>${esc(e.nick)}</span>` : esc(e.nick)));
       const v = place(p, [H.cols[2][0], y0, H.cols[2][1], y1], el('div', 'hofcell val', tab ? `${fmt(e.r)}점` : pctR(estR(e))));
       v.title = tab ? `${e.w || 0}승 ${e.l || 0}패` : `최고 점수 ${fmt(e.score)}점`; layer.append(nm, v);
     }

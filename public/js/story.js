@@ -35,7 +35,7 @@ const ET = {
   tank: { hp: 24, r: 29, sc: 500, g: 9 }, spinner: { hp: 12, r: 22, sc: 360, g: 6 }, sniper: { hp: 8, r: 18, sc: 300, g: 5 },
   splitter: { hp: 7, r: 21, sc: 200, g: 4 }, mini: { hp: 1.3, r: 12, sc: 50, g: 1 }, bomber: { hp: 10, r: 20, sc: 320, g: 6 },
   knight: { hp: 3.4, r: 24, sc: 400, g: 6 }, // 11스테이지 창기사
-  roid: { hp: 6, r: 30, sc: 120, g: 1 }, mega: { hp: 1, r: 265, sc: 3000, g: 0 } // 9스테이지 소행성 (mega는 필살기를 써야 부술 만큼 단단해요)
+  roid: { hp: 6, r: 30, sc: 120, g: 1 }, mega: { hp: 1, r: 265, sc: 3000, g: 0 }, bh: { hp: 1, r: 30, sc: 2500, g: 20 } // 9스테이지 소행성 (mega는 필살기를 써야 부술 만큼 단단해요)
 };
 const POOL = [
   ['grunt', 'grunt', 'diver', 'shooter', 'splitter', 'tank'],
@@ -440,9 +440,9 @@ export class Story extends Base {
   }
   get g() { return gOf(this.S, Math.max(1, this.round)); }
   // 11스테이지는 3라운드뿐이라, 난이도는 다른 스테이지의 6·8·10라운드 정도로 계산해요
-  get er() { return this.fi ? [6, 6, 7, 7, 8, 10][this.round] : this.lu ? [6, 6, 8, 10][this.round] : this.round; }
-  isB(r) { return this.fi ? r === 5 : this.lu ? r === 3 : r % 5 === 0; }
-  get F() { return this.fi ? [20, 20, 28, 40, 54, 70][this.round] : this.ch ? chF(Math.max(1, this.er)) * (this.st.hm || 1) * (this.lu ? (this.round <= 1 ? .4 : 1) : this.si >= 8 && this.round <= 4 ? .8 : 1) : hpF(this.S, Math.max(1, this.round)); }
+  get er() { return this.fi ? [6, 6, 6, 7, 7, 7, 8, 8, 9, 9, 10][this.round] : this.lu ? [6, 6, 8, 10][this.round] : this.round; }
+  isB(r) { return this.fi ? r === 5 || r === 10 : this.lu ? r === 3 : r % 5 === 0; }
+  get F() { return this.fi ? [40, 40, 56, 76, 105, 130, 185, 240, 300, 370, 70][this.round] : this.ch ? chF(Math.max(1, this.er)) * (this.st.hm || 1) * (this.lu ? (this.round <= 1 ? .4 : 1) : this.si >= 8 && this.round <= 4 ? .8 : 1) : hpF(this.S, Math.max(1, this.round)); }
   // 발사 간격(프레임). 공속이 딱 떨어지지 않는 용(6.5 등)은 반올림하지 않고 남은 만큼 다음 발에 이어서 맞춰요
   get gap() { const v = this.gun.rate * Math.pow(.9, this.bf.spd); return Math.max(3, Number.isInteger(this.gun.rate) ? Math.round(v) : v); }
   get es() { return 2.5 + this.lv * .36 + this.er * (this.ch ? .09 : .05); }
@@ -476,7 +476,7 @@ export class Story extends Base {
     if (r >= this.R) { this.state = 'end'; this.banner = { t: '스테이지 정복!', s: this.st.n, l: 999 }; this.pl.inv = 999; setTimeout(() => this.o.onEnd({ cleared: this.cleared, score: this.score, done: true }), 2000); return; }
     this.banner = { t: `${this.S}-${r} 클리어!`, s: '', l: 80 };
     SFX.tone(523, .4, 'sine', .05, 1046);
-    if (this.fi && r === 4) this.later(30, () => { for (const o of [-50, 50]) this.drop(clamp(this.pl.x + o, 60, W - 60), 150, 'heart'); }); // 최종 결전 앞의 숨 고르기
+    if (this.fi && r === 9) this.later(30, () => { for (const o of [-50, 50]) this.drop(clamp(this.pl.x + o, 60, W - 60), 150, 'heart'); }); // 최종 결전 앞의 숨 고르기
     if (this.isB(r)) this.later(30, () => this.drop(clamp(this.pl.x, 60, W - 60), 150, 'orb')); // 중간 보스 보상: 강화 오브 하나
   }
   applyBuff(k) {
@@ -529,7 +529,7 @@ export class Story extends Base {
     this.addE(t, x, -30);
   }
   addBoss() {
-    if (this.fi) return this.addApoc();
+    if (this.fi) return this.round === 10 ? this.addApoc() : this.addShadow();
     if (this.au && this.round === 5) { // 쌍둥이 정령: 둘 다 쓰러뜨려야 끝나요
       const hp = 240 * this.F * 2 * .5, mk = q => { const e = this.addE('grunt', W / 2 + (q ? 1 : -1) * 120, -140, { type: 'boss', boss: 1, fin: false, draw: 'twin', pats: ['a'], hp, q, r: 46, sc: 1250 * this.S, g: 20 }); e.mhp = hp; e.ph = 0; e.k2 = 0; return e; };
       const a = mk(0), b = mk(1); a.mate = b; b.mate = a; this.boss = a; this.banner = { t: '중간 보스!', s: this.st.mid, l: 150 }; SFX.tone(90, 1, 'sawtooth', .08, 60); this.shake = 12; return;
@@ -569,6 +569,7 @@ export class Story extends Base {
     }
   }
   upE(e, f) {
+    if (e.type === 'bh') return this.upHole(e, f);
     const es = this.es; e.t += f; e.ft += f; if (this.au) this.sq = e.q;
     switch (e.type) {
       case 'grunt':
@@ -637,7 +638,7 @@ export class Story extends Base {
     }
   }
   upBoss(e, f) {
-    if (this.fi) return this.upApoc(e, f);
+    if (this.fi) return e.fin ? this.upApoc(e, f) : this.upShadow(e, f);
     if (e.moon) return this.upBossMoon(e, f);
     if (e.y < 180) { e.y += 1.3 * f; return; }
     if (this.au) return this.upBossAurora(e, f);
@@ -724,9 +725,9 @@ export class Story extends Base {
   drawRock(c, e) {
     const R = e.r, n = e.sh.length, F = e.fl > 0 && !e.big && this.T % 6 < 3; c.save(); c.translate(e.x, e.y);
     c.rotate(e.rot);
-    const g = c.createRadialGradient(-R * .3, -R * .35, R * .1, 0, 0, R * 1.1); g.addColorStop(0, F ? '#fff' : e.big ? '#8d8298' : this.lu ? '#8f8a9c' : '#c79a80'); g.addColorStop(.6, F ? '#fff' : e.big ? '#4c4458' : this.lu ? '#544e66' : '#83594a'); g.addColorStop(1, F ? '#fff' : e.big ? '#1e1828' : this.lu ? '#25213a' : '#3c2326');
+    const g = c.createRadialGradient(-R * .3, -R * .35, R * .1, 0, 0, R * 1.1); const DK = e.big && this.fi; g.addColorStop(0, F ? '#fff' : DK ? '#4a4a58' : e.big ? '#8d8298' : this.lu ? '#8f8a9c' : '#c79a80'); g.addColorStop(.6, F ? '#fff' : DK ? '#1d1d27' : e.big ? '#4c4458' : this.lu ? '#544e66' : '#83594a'); g.addColorStop(1, F ? '#fff' : DK ? '#050508' : e.big ? '#1e1828' : this.lu ? '#25213a' : '#3c2326');
     const path = () => { c.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * TAU; c.lineTo(Math.cos(a) * R * e.sh[i], Math.sin(a) * R * e.sh[i]); } c.closePath(); };
-    path(); c.fillStyle = g; c.fill(); c.lineJoin = 'round'; c.strokeStyle = e.big ? '#ff8a4a' : '#ffb35a'; c.lineWidth = e.big ? 5 : 3; c.stroke(); c.strokeStyle = OL; c.lineWidth = 1.6; c.stroke();
+    path(); c.fillStyle = g; c.fill(); c.lineJoin = 'round'; c.strokeStyle = DK ? '#9a6bff' : e.big ? '#ff8a4a' : '#ffb35a'; c.lineWidth = e.big ? 5 : 3; c.stroke(); c.strokeStyle = OL; c.lineWidth = 1.6; c.stroke();
     if (!F) for (const [a, d, r] of e.cr) { const x = Math.cos(a) * d * R, y = Math.sin(a) * d * R; c.fillStyle = 'rgba(0,0,0,.32)'; c.beginPath(); c.arc(x, y, r * R, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * R, .4, 2.4); c.stroke(); }
     if (e.big && e.hp < e.mhp * .9) { const nk = Math.ceil((1 - e.hp / e.mhp) * 9); c.strokeStyle = `rgba(255,${120 + 50 * Math.sin(this.T * .1) | 0},50,.9)`; c.lineWidth = 4; c.lineCap = 'round'; for (let i = 0; i < nk; i++) { const a = i * 4 / 9 * TAU + .4; c.beginPath(); c.moveTo(Math.cos(a) * R * .2, Math.sin(a) * R * .2); c.lineTo(Math.cos(a + .25) * R * .5, Math.sin(a + .25) * R * .5); c.lineTo(Math.cos(a + .1) * R * .82, Math.sin(a + .1) * R * .82); c.stroke(); } }
     c.restore();
@@ -835,6 +836,7 @@ export class Story extends Base {
   gimmick() {
     const r = this.round, P = this.pl;
     if (--this.gimT > 0) return;
+    if (this.fi && this.finGim()) return;
     switch (this.si) {
       case 1: { const k = Math.random(); if (r >= 3 && k < .3 && !this.dark) { this.dark = 280; this.gimT = 480; this.banner = this.banner || { t: '', s: '안개가 짙어져요…', l: 80 }; }
         else if (k < .7) { this.hz.push({ k: 'puddle', x: rnd(40, W - 40), y: -40, r: 36, vy: 1.5 }); this.gimT = 230 - r * 6; }
@@ -885,7 +887,7 @@ export class Story extends Base {
     }
   }
   inBar(z, x, y, pad) { if (Math.abs(y - z.y) > z.h / 2 + pad) return false; for (const g of z.gaps) if (Math.abs(x - g.x) < g.w / 2 - pad) return false; return true; }
-  hitE(e, d, hx, hy) { if (e.dead) return; const d0 = d; if (this.fi && e.boss && this.finGuard(e, d * (e.y < 170 && !e.wide ? .3 : 1))) return;
+  hitE(e, d, hx, hy) { if (e.dead) return; const d0 = d; if (this.fi && e.fin && this.finGuard(e, d * (e.y < 170 && !e.wide ? .3 : 1))) return;
     if (e.sleep !== undefined && e.fin) d *= e.sleep > 0 ? 1.6 : .4; // 테라토스: 깨어 있으면 단단하고, 잠들면 약점이 드러나요
     if (this.au && e.boss && e.q === this.col) d *= 2; // 보스와 같은 색이면 피해 2배
     if (e.boss && e.y < 170 && !e.moon && !e.wide) d *= .3; e.hp -= d; e.fl = 4;
@@ -909,8 +911,9 @@ export class Story extends Base {
     if (e.type === 'splitter') for (let i = -1; i <= 1; i++) this.addE('mini', e.x + i * 18, e.y, { vy: 2.8 + Math.abs(i) * .3 });
     if (e.boss && e.mate && !e.mate.dead) { this.boss = e.mate; this.shake = 14; this.eb = []; this.banner = { t: '', s: e.q ? '홀로 남은 루미가 분노했어요!' : '홀로 남은 녹스가 분노했어요!', l: 110 }; return; }
     if (e.boss) { this.boss = null; this.shake = 26; this.flash = 14; this.eb = []; this.hz = []; for (let i = 0; i < 10; i++) this.drop(e.x + rnd(-80, 80), e.y + rnd(-50, 50), 'gem'); this.drop(e.x - 24, e.y, 'heart'); this.drop(e.x + 24, e.y, 'heart'); this.later(60, () => this.roundClear()); return; }
+    if (e.type === 'bh') return this.holeBreak(e);
     if (this.healDrop(e)) return;
-    if (this.fi && !e.boss) { const q = Math.random(); this.drop(e.x, clamp(e.y, 60, H - 120), q < (e.type === 'tank' ? .6 : e.type === 'mini' ? 0 : this.round === 5 ? .5 : .1) ? 'orb' : 'gem'); return; } // 12스테이지: 라운드가 짧은 만큼 오브가 넉넉해요
+    if (this.fi && !e.boss) { const q = Math.random(); this.drop(e.x, clamp(e.y, 60, H - 120), q < (this.round === 10 ? .5 : e.type === 'tank' ? .16 : e.type === 'mini' ? 0 : .028) ? 'orb' : 'gem'); return; } // 12스테이지: 라운드가 짧은 만큼 오브가 넉넉해요
     // 강화 오브: 일반 적 2.8%, 단단한 적(tank) 24%, 분열된 꼬마 0.4% · 체력 하트는 보스를 잡을 때만
     const r = Math.random(), rate = (e.type === 'tank' ? .24 : e.type === 'mini' ? .004 : .028) * (this.si >= 8 ? (this.round <= 4 ? 1.6 : 1.35) : 1);
     if (this.lu) { if (e.type === 'knight' ? r < (this.boss ? .3 : .4) : false) this.drop(e.x, clamp(e.y, 60, H - 120), 'orb'); else if (r < .3) this.drop(e.x, e.y, 'gem'); return; } // 11스테이지: 강화 오라는 창기사에게서만
@@ -977,7 +980,7 @@ export class Story extends Base {
     if (this.state === 'wave') {
       this.gimmick(); this.emitters(); if (this.au) this.aurora(); if (this.si === 7 && this.round >= 2) this.laser();
       if (!this.boss) {
-        const busy = this.ch && (this.si >= 8 || this.fi) && (this.hz.some(z => z.k === 'em' || z.k === 'mlz') || this.E.filter(e => !e.dead && !e.rock).length >= (this.round <= 4 ? 8 : 13)); // 9스테이지: 화면에 너무 쌓이지 않게, 탄막 중에는 쉬어요
+        const busy = this.ch && (this.si >= 8 || this.fi) && (this.hz.some(z => z.k === 'em' || z.k === 'mlz') || this.E.filter(e => !e.dead && !e.rock).length >= (this.round <= 4 || this.fi ? 9 - (this.round <= 4) : 13)); // 9스테이지: 화면에 너무 쌓이지 않게, 탄막 중에는 쉬어요
         if (!busy && this.kills < this.quota && --this.spawnT <= 0) { this.spawn1(); this.spawnT = Math.max(16, 54 - this.round * 1.5 - this.lv * 3) + rnd(0, 20); if (this.fi) this.spawnT = Math.round(this.spawnT * 1.25); else if (this.si === 8) this.spawnT = Math.round(this.spawnT * (this.round <= 4 ? 1.4 : .77)); else if (this.au) this.spawnT = Math.round(this.spawnT * (this.round <= 3 ? 1.35 : this.round <= 5 ? 1.05 : .85)); else if (this.lu) this.spawnT = Math.round(this.spawnT * 1.1); else if (this.ch && this.round >= 4) this.spawnT = Math.round(this.spawnT / (this.round >= 6 ? 1.8 : 1.5)); }
         if (this.kills >= this.quota) { if (this.isB(this.round)) { if (this.kills < 9999) { this.kills = 99999; this.later(50, () => this.addBoss()); } } else if (!this.E.some(e => !e.dead && (this.fi && e.big || !e.rock && e.y > 0))) this.roundClear(); }
       } else if (this.fi) { // 종말룡은 그림자를 직접 불러요
@@ -999,7 +1002,7 @@ export class Story extends Base {
           this.hitE(e, b.d, b.x, b.y); if (b.sl) e.slow = b.sl; if (b.ch) this.chain(e, b.ch, b.d);
           if (b.ex) { this.hurt('me', b.x, b.y, b.ex, b.d * .6, new Set([e])); this.fx.part(b.x, b.y, b.c1, 10, 3, 18, 3); this.fx.glow(b.x, b.y, b.c1, b.ex, 10); }
           else if (!b.fl) this.fx.part(b.x, b.y, '#fff', 2, 2, 10, 2);
-          if (b.pr > 0 && !(this.fi && e.boss)) { (b.hit || (b.hit = new Set())).add(e); b.pr--; } else { b.li = 0; break; }
+          if (b.pr > 0 && !(this.fi && (e.boss || e.type === 'bh'))) { (b.hit || (b.hit = new Set())).add(e); b.pr--; } else { b.li = 0; break; }
         }
       }
     }
@@ -1161,6 +1164,7 @@ export class Story extends Base {
     if (z.k === 'well' && under) { const a = Math.min(1, z.t / 20, (z.life - z.t) / 20); c.save(); c.translate(z.x, z.y); c.rotate(this.T * .08); c.globalAlpha = a; const g = c.createRadialGradient(0, 0, 4, 0, 0, z.r * 1.6); g.addColorStop(0, '#000'); g.addColorStop(.5, 'rgba(120,40,200,.7)'); g.addColorStop(1, 'rgba(120,40,200,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, z.r * 1.6, 0, TAU); c.fill(); c.strokeStyle = '#e0a0ff'; c.lineWidth = 2; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(0, 0, z.r * (.5 + i * .3), i, i + 2.4); c.stroke(); } c.restore(); }
   }
   drawEnemy(c, e) {
+    if (e.type === 'bh') return this.drawBh(c, e);
     const F = e.fl > 0 && this.T % 6 < 3, kind = KIND[this.si][e.type] || 'bee', a = this.aim(e), lx = Math.cos(a), ly = Math.sin(a);
     c.save(); c.translate(e.x, e.y);
     if ((this.frozen > 0 || e.slow > 0) && !F) { c.fillStyle = 'rgba(160,210,255,.35)'; c.beginPath(); c.arc(0, 0, e.r + 6, 0, TAU); c.fill(); }
@@ -1199,6 +1203,7 @@ export class Story extends Base {
   }
   drawBoss(c, e) {
     if (e.draw === 'apoc') return this.drawApoc(c, e);
+    if (e.draw === 'shadow') return this.drawShadow(c, e);
     const fl = e.fl > 0 && this.T % 6 < 2, fz = this.frozen > 0, t = e.t, a = this.aim(e), rage = e.hp < e.mhp * .45;
     const B = (n, col) => fl ? '#ffffff' : fz ? '#a8cff0' : col;
     if (this.ch) { // 잔상과 돌진 경고선

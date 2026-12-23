@@ -1,12 +1,16 @@
 /* 12스테이지 · 은하의 종착점
-   1~4라운드: 8~11스테이지의 여정 / 5라운드: 종말룡 아포칼리온 (그림자 → 블랙홀 → 종말 → 마지막 일격)
+   1~3 벽 · 4, 8 거대한 검은 행성 · 5 중간 보스(종말룡의 그림자) · 6~9 블랙홀과 지난 스테이지의 장치
+   10라운드: 종말룡 아포칼리온 (그림자 → 블랙홀 → 종말 → 마지막 일격)
    story.js 의 Story 에 기능을 더해 주는 파일이에요. */
 import { W, H, TAU, rnd, clamp, drawDragon, sprite, SFX, hexA, FONT, mulberry } from './engine.js';
 import META from '../assets/sprites/meta.js';
 import { DRAGONS } from './data.js';
 
 const PI = Math.PI, ME = 36, CREW = [33, 32, 35, 34]; // 함께 싸우러 오는 8~11스테이지 전용 드래곤
-const RN = ['', '별빛의 잔해', '흩어진 소행성', '꺼져 가는 오로라', '마지막 일식', '최종 보스 라운드'];
+const RN = ['', '별빛의 잔해', '흩어진 소행성', '꺼져 가는 오로라', '검은 행성', '중간 보스 라운드', '무너진 궤도', '빛을 잃은 성운', '두 번째 검은 행성', '마지막 일식', '최종 보스 라운드'];
+const RS = [11, 7, 8, 9, 8, 11, 7, 9, 10, 10, 11]; // 라운드마다 나오는 몬스터 (7~10 = 8~11스테이지)
+const RQ = [0, 40, 40, 42, 42, 12, 56, 54, 52, 64, 0]; // 잡아야 할 수
+const RH = [0, 0, 1, 1, 1, 0, 2, 2, 1, 2, 0]; // 블랙홀 수
 const RED = '#ff3a4a', HEAD = { s: .74, w: 860, h: 408, ex: 218, ey: 238, mx: 132, my: 372 }; // 머리 그림 속 눈·입 위치
 const headImg = typeof Image !== 'undefined' ? new Image() : null;
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -37,11 +41,11 @@ class Galaxy {
   nw(o, any) { o.a = rnd(0, TAU); o.d = any ? rnd(60, 640) : rnd(480, 700); o.v = rnd(.7, 1.5); o.c = ['#ffffff', '#9fc4ff', '#ffd9a0', '#d6a8ff'][Math.random() * 4 | 0]; return o; }
   draw(c, T, spd) {
     const g = this.g, r = Math.max(1, g.round), b = g.boss, cy = 285, G = c.createLinearGradient(0, 0, 0, H); G.addColorStop(0, '#05040f'); G.addColorStop(1, '#0b0a24'); c.fillStyle = G; c.fillRect(0, 0, W, H);
-    this.s += ([0, .82, .98, 1.14, 1.32, 1.5][r] - this.s) * .01 * (spd ? 1 : 0); this.r += ([0, 9, 15, 23, 34, 48][r] - this.r) * .012 * (spd ? 1 : 0); this.ha += ((b || g.fin ? 0 : 1) - this.ha) * .03; const lit = g.lit || 0;
+    this.s += (.76 + r * .075 - this.s) * .01 * (spd ? 1 : 0); this.r += (5 + r * 4.3 - this.r) * .012 * (spd ? 1 : 0); this.ha += (((b && b.fin) || g.fin ? 0 : 1) - this.ha) * .03; const lit = g.lit || 0;
     c.save(); c.translate(W / 2, cy); c.rotate(-.35); c.scale(this.s, this.s * .82); c.rotate(T * .0007); c.globalAlpha = Math.min(1, .5 + lit * .5); c.drawImage(galaxy(), -450, -450); c.restore();
     for (const s of this.st) { s.y += s.z * s.z * 1.5 * spd; if (s.y > H) { s.y = 0; s.x = rnd(0, W); } c.fillStyle = `rgba(255,255,255,${s.z * .55 * (.6 + .4 * Math.sin(T * .06 + s.x))})`; c.fillRect(s.x, s.y, s.z * 2, s.z * 2); }
     // 중심으로 빨려 들어가는 별빛
-    c.lineCap = 'round'; for (const o of this.in) { const sp = o.v * (1 + 260 / (o.d + 60)) * (.6 + r * .22) * (g.fin ? 0 : 1); o.d -= sp * (spd ? 1 : 0); o.a += .003 + 1.1 / (o.d + 60) * (spd ? 1 : 0); if (o.d < this.r + 6) this.nw(o); const L = 8 + sp * 7, x = W / 2 + Math.cos(o.a) * o.d, y = cy + Math.sin(o.a) * o.d * .92; c.strokeStyle = hexA(o.c, clamp((o.d - this.r) / 160, 0, .5) * (1 - lit)); c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(o.a) * L, y + Math.sin(o.a) * L * .92); c.stroke(); }
+    c.lineCap = 'round'; for (const o of this.in) { const sp = o.v * (1 + 260 / (o.d + 60)) * (.6 + r * .11) * (g.fin ? 0 : 1); o.d -= sp * (spd ? 1 : 0); o.a += .003 + 1.1 / (o.d + 60) * (spd ? 1 : 0); if (o.d < this.r + 6) this.nw(o); const L = 8 + sp * 7, x = W / 2 + Math.cos(o.a) * o.d, y = cy + Math.sin(o.a) * o.d * .92; c.strokeStyle = hexA(o.c, clamp((o.d - this.r) / 160, 0, .5) * (1 - lit)); c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(o.a) * L, y + Math.sin(o.a) * L * .92); c.stroke(); }
     if (this.ha > .02) drawHole(c, W / 2, cy, this.r, T, this.ha * .9);
     c.fillStyle = `rgba(4,3,14,${.2 * (1 - lit)})`; c.fillRect(0, 0, W, H);
   }
@@ -53,7 +57,8 @@ let shade = null;
 function shadeCv() {
   if (shade) return shade; const im = sprite(ME); if (!im.complete || !im.naturalWidth) return null; const w = im.naturalWidth, h = im.naturalHeight;
   const [a, c] = mk(w, h); c.drawImage(im, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#7460ac'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-in'; c.drawImage(im, 0, 0);
-  const [b, d] = mk(w, h); d.drawImage(im, 0, 0); d.globalCompositeOperation = 'source-in'; d.fillStyle = '#ff3a5a'; d.fillRect(0, 0, w, h); return shade = { a, b };
+  const [b, d] = mk(w, h); d.drawImage(im, 0, 0); d.globalCompositeOperation = 'source-in'; d.fillStyle = '#ff3a5a'; d.fillRect(0, 0, w, h);
+  const tint = col => { const [q, z] = mk(w, h); z.drawImage(b, 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = col; z.fillRect(0, 0, w, h); return q; }; return shade = { a, b, k: tint('#06030e'), v: tint('#a05aff') };
 }
 function drawShade(c, x, y, w, ms, rot, al = 1, hot = 0) {
   const S = shadeCv(), m = META[ME]; if (!S) return; const f = Math.floor(ms / m.dur) % m.n, h = w * m.fh / m.fw, sx = (f % m.cols) * m.fw, sy = Math.floor(f / m.cols) * m.fh, put = (cv, ox, oy) => c.drawImage(cv, sx, sy, m.fw, m.fh, -w / 2 + ox, -h / 2 + oy, w, h);
@@ -69,28 +74,33 @@ function crackCv() {
   c.globalCompositeOperation = 'destination-in'; c.drawImage(headImg, 0, 0); return crk = cv;
 }
 
+const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 const perp = (px, py, x, y, a) => Math.abs((px - x) * Math.sin(a) - (py - y) * Math.cos(a));
 const ORDER = { 1: ['flame', 'tail', 'dive', 'burst', 'tail', 'flame', 'dive'], 2: ['orbit', 'arms', 'debris', 'inhale', 'arms', 'orbit', 'debris'], 3: ['lasers', 'claw', 'rain', 'spiral', 'lasers', 'roar', 'claw'] };
 const DUR = { flame: 240, tail: 280, dive: 250, burst: 210, orbit: 260, arms: 320, debris: 260, inhale: 240, lasers: 250, claw: 270, rain: 260, spiral: 230, roar: 220 };
 
 export const FINAL = {
   finInit() {
-    this.gray = 0; this.lit = 0; this.hole = null; this.fin = null; this.brT = 200; this.brN = 0; this.bg = new Galaxy(this); for (const i of [ME, ...CREW]) sprite(i); if (!headImg.src) headImg.src = 'assets/ui/apoc.webp';
+    this.gray = 0; this.lit = 0; this.hole = null; this.fin = null; this.brT = 200; this.brN = 0; this.wlT = 0; this.bhT = 0; this.bhN = 0; this.bg = new Galaxy(this); for (const i of [ME, ...CREW]) sprite(i); if (!headImg.src) headImg.src = 'assets/ui/apoc.webp';
   },
   // 라운드마다 지난 스테이지의 몬스터와 장치가 돌아와요
   finRound(r) {
-    this.si = [11, 7, 8, 9, 10, 11][r]; this.au = r === 3; this.col = 0; this.E = []; this.brT = 220; this.brN = 0; this.megaSeen = 0;
-    this.quota = [0, 46, 42, 50, 58, 0][r]; this.gimT = r === 3 ? 60 : r === 1 ? 120 : 200; this.emT = 9e9; this.stT = 9e9;
-    if (r === 2) this.later(260, () => { if (this.round === 2 && this.state === 'wave') this.megaWarn(); });
+    this.si = RS[r]; this.au = this.si === 9; this.col = 0; this.E = []; this.brT = 220; this.brN = 0; this.megaSeen = 0; this.lzT = 240;
+    this.quota = RQ[r]; this.gimT = this.au ? 60 : 200; this.emT = r === 7 ? 420 : 9e9; this.stT = 9e9; this.wlT = 110; this.bhN = RH[r]; this.bhT = 330;
+    if (r === 4 || r === 8) this.later(260, () => { if (this.round === r && this.state === 'wave') this.megaWarn(); }); // 거대한 검은 행성
     return RN[r];
   },
   finBar(r) { return { t: `12-${r}`, s: RN[r], l: 120 }; },
   // 좁은 레이저 하나 (경고 0.8초)
   qlz(x, w = 100, dl = 0, act = 15) { const b = this.boss; this.later(1 + dl, () => { if (!this.alive || this.state !== 'wave' || this.boss !== b || this.fin) return; this.hz.push({ k: 'mlz', qk: 1, x: clamp(x, w / 2, W - w / 2), w, t: 0, warn: 48, act }); SFX.tone(980, .05, 'square', .025, 980); }); },
   finTick() {
-    const P = this.pl, b = this.boss, r = this.round, tg = this.fin && this.fin.st === 'after' ? 0 : b ? [0, .4, .5, 1][b.phase] * (b.phase === 3 ? clamp((b.head || 0) + .001, 0, 1) : 1) : [0, 0, .1, .2, .34, .4][r] || 0;
+    const P = this.pl, b = this.boss, r = this.round, tg = this.fin && this.fin.st === 'after' ? 0 : b && b.fin ? [0, .4, .5, 1][b.phase] * (b.phase === 3 ? clamp((b.head || 0) + .001, 0, 1) : 1) : [0, 0, .04, .08, .12, .3, .16, .2, .26, .32, .4][r] || 0;
     this.gray += clamp(tg - this.gray, -.03, .012);
-    if (r === 4 && this.state === 'wave' && !b && this.kills < this.quota && --this.brT <= 0) { // 마지막 일식: 레이저 난사
+    if (this.state === 'wave' && !b && this.kills < this.quota) {
+      if (r <= 3 && --this.wlT <= 0) { this.wlT = r === 3 ? 430 : 340; this.addBar(2.1 + r * .12, 158 - r * 4, 0); } // 우주 잔해 벽은 3라운드까지만
+      if (this.bhN > 0 && --this.bhT <= 0) { if (this.E.some(q => !q.dead && (q.big || q.type === 'bh')) || this.hz.some(z => z.big)) this.bhT = 60; else { this.bhN--; this.bhT = 620; this.addHole(); } }
+    }
+    if (r === 9 && this.state === 'wave' && !b && this.kills < this.quota && --this.brT <= 0) { // 마지막 일식: 레이저 난사
       const n = this.brN++ % 3; this.brT = 460; SFX.tone(880, .16, 'square', .04, 880);
       if (n === 0) for (let i = 0; i < 6; i++) this.later(i * 28, () => this.alive && this.qlz(this.pl.x, 92, 0, 11));
       else if (n === 1) { const s = Math.random() < .5; for (let i = 0; i < 5; i++) this.qlz(s ? 54 + i * 108 : W - 54 - i * 108, 108, i * 24); }
@@ -104,6 +114,61 @@ export const FINAL = {
   },
   // 블랙홀에 휘는 탄
   grav(b, f) { const h = this.hole; if (!h) return; const dx = h.x - b.x, dy = h.y - b.y, d = Math.hypot(dx, dy) || 1; if (d < h.r + 4) { b.dead = 1; return; } const g = clamp(13 / d, .02, .13) * b.gv * f; b.vx += dx / d * g; b.vy += dy / d * g; const s = Math.hypot(b.vx, b.vy); if (s > 6.4) { b.vx *= 6.4 / s; b.vy *= 6.4 / s; } if (b.lf-- <= 0) b.dead = 1; },
+
+  // 12스테이지에서는 벽을 따로 다뤄요. 처리했으면 true
+  finGim() {
+    if (this.si === 7 || this.si === 11) { this.gimT = 60; return true; } if (this.si !== 10) return false; const P = this.pl;
+    if (!this.E.some(e => e.big)) this.hz.push({ k: 'rw', x: Math.random() < .5 ? clamp(P.x, 40, W - 40) : rnd(40, W - 40), t: 0, warn: 48, r: rnd(24, 42) }); this.gimT = 230; return true;
+  },
+
+  /* ---- 별을 삼키는 블랙홀: 주변의 몬스터·오브·탄을 삼키며 커지고, 다 자라면 폭발해요 ---- */
+  addHole() {
+    const B = this.bf, n = 1 + B.multi, dps = this.gun.dmg * (1 + .12 * B.atk) * (n > 1 ? .8 * n : 1) * 60 / this.gap, x = rnd(120, W - 120);
+    const e = this.addE('bh', x, rnd(235, 330), { hp: dps * 4.2, life: 0, max: 660, eat: 0, r: 8 }); e.x0 = x; SFX.tone(70, 1.4, 'sine', .1, 220); this.shake = 10; this.fx.ring(e.x, e.y, '#b48aff', 200, 34, 9);
+    if (!this.bhSay) { this.bhSay = 1; this.banner = { t: '', s: '블랙홀이 별을 삼켜요! 빨리 부수세요', l: 120 }; } return e;
+  },
+  upHole(e, f) {
+    e.t += f; e.life += f * (1 + e.eat * .015); const k = clamp(e.life / e.max, 0, 1), R = 24 + k * 46 + Math.min(14, e.eat * 1.2), P = this.pl; e.r += (R - e.r) * .06; e.x = e.x0 + Math.sin(e.t * .012) * 46;
+    const reach = 150 + k * 190, suck = (o, s) => { const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy) || 1; if (d > reach) return false; const v = s * (1.3 - d / reach) * f; o.x += dx / d * v - dy / d * v * .45; o.y += dy / d * v + dx / d * v * .45; if (o.x0 !== undefined && o.x0 !== null) o.x0 += dx / d * v; return d < e.r + 6; };
+    const gulp = o => { e.eat++; e.hp = Math.min(e.mhp, e.hp + e.mhp * .03); this.fx.part(e.x + rnd(-e.r, e.r), e.y + rnd(-e.r, e.r), '#ffb35a', 6, 3, 20, 3); this.fx.glow(e.x, e.y, '#b48aff', e.r * 2.4, 9); if (this.T % 3 === 0) SFX.tone(150, .14, 'sine', .05, 70); };
+    for (const q of this.E) if (q !== e && !q.dead && !q.boss && !q.big && q.y > 0 && suck(q, 3.1)) { q.dead = 1; this.kills++; gulp(q); }
+    for (const q of this.items) if (!q.dead && d2(q, P) > 130 * 130 && suck(q, 2.6)) { q.dead = 1; gulp(q); }
+    for (const q of this.eb) if (!q.dead && suck(q, 2.2)) q.dead = 1;
+    if (this.T % 2 === 0) { const a = rnd(0, TAU), q = e.r * rnd(2.4, 4.6); this.fx.p.push({ k: 0, x: e.x + Math.cos(a) * q, y: e.y + Math.sin(a) * q, vx: -Math.cos(a) * q * .06 - Math.sin(a) * 2, vy: -Math.sin(a) * q * .06 + Math.cos(a) * 2, c: Math.random() < .5 ? '#ffb35a' : '#b48aff', l: 24, ml: 24, r: 2.4 }); }
+    if (k > .62 && Math.floor(e.t) % (k > .85 ? 16 : 30) === 0) SFX.tone(k > .85 ? 880 : 620, .1, 'square', .035, 520);
+    if (k >= 1) { e.dead = 1; this.shake = 30; this.flash = 16; SFX.boom(true); SFX.tone(90, 1.2, 'sawtooth', .09, 35); for (const c of ['#ffffff', '#ff5a3a', '#b48aff']) this.fx.ring(e.x, e.y, c, rnd(480, 760), 44, 16); this.fx.part(e.x, e.y, '#ffb35a', 70, 13, 50, 6); this.eb = []; for (const q of this.items) q.dead = 1; if (this.alive) { P.inv = 0; P.hp = Math.max(1, P.hp - 1); this.hurtMe(); this.pop = { t: '블랙홀이 폭발했어요!', c: '#ff8a5a', l: 80 }; } }
+  },
+  holeBreak(e) { this.shake = Math.max(this.shake, 16); this.flash = Math.max(this.flash, 8); SFX.boom(true); SFX.tone(660, .5, 'triangle', .06, 1320); for (const c of ['#ffe27a', '#b48aff']) this.fx.ring(e.x, e.y, c, rnd(200, 320), 32, 11); this.fx.part(e.x, e.y, '#ffd9a0', 46, 9, 44, 5); this.drop(e.x, clamp(e.y, 60, H - 120), 'orb'); for (let i = 0; i < 6; i++) this.drop(e.x + rnd(-60, 60), e.y + rnd(-50, 50), 'gem'); this.pop = { t: '블랙홀 파괴!', c: '#ffe27a', l: 70 }; },
+  drawBh(c, e) {
+    const k = clamp(e.life / e.max, 0, 1), a = Math.min(1, e.t / 30), bl = Math.floor(e.t / (k > .85 ? 5 : 10)) % 2, R = e.r * 2.05; drawHole(c, e.x, e.y, e.r * (e.fl > 0 && this.T % 6 < 3 ? 1.06 : 1), this.T, a);
+    c.save(); c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = 'rgba(8,4,24,.75)'; c.beginPath(); c.arc(e.x, e.y, R, 0, TAU); c.stroke(); c.lineWidth = 4; c.strokeStyle = k > .62 ? (bl ? '#ff4a4a' : '#ffb35a') : '#b48aff'; c.beginPath(); c.arc(e.x, e.y, R, -PI / 2, -PI / 2 + TAU * k); c.stroke(); // 다 차면 폭발
+    const w = 76; c.fillStyle = '#000b'; c.fillRect(e.x - w / 2 - 1, e.y + R + 9, w + 2, 8); c.fillStyle = '#ff6f9a'; c.fillRect(e.x - w / 2, e.y + R + 10, w * clamp(e.hp / e.mhp, 0, 1), 6); if (k > .62) this.sign(c, e.x, e.y - R - 24, 15, bl); c.restore();
+  },
+
+  /* ---- 5라운드 중간 보스: 종말룡의 그림자 ---- */
+  addShadow() { const hp = this.st.mhp, e = this.addE('grunt', W / 2, 60, { type: 'boss', boss: 1, fin: false, draw: 'shadow', pats: [], hp, r: 62, sc: 2500 * this.S, g: 30 }); Object.assign(e, { mhp: hp, k: 0, pi: 0, pat: null, gapT: 90, al: 0, alT: 1, rot: 0, tr: 80, tw: 0, twT: 0, trail: [] }); this.boss = e; this.banner = { t: '중간 보스!', s: this.st.mid, l: 150 }; SFX.tone(80, 1.2, 'sawtooth', .08, 50); this.shake = 14; },
+  upShadow(e, f) {
+    const P = this.pl, es = this.es, a = Math.atan2(P.y - e.y, P.x - e.x), hot = e.hp < e.mhp * .5; e.al += clamp(e.alT - e.al, -.07, .05); e.tw += (e.twT - e.tw) * .06; if (this.T % 3 === 0) { e.trail.unshift({ x: e.x, y: e.y }); if (e.trail.length > 5) e.trail.pop(); }
+    if (hot && !e.rage) { e.rage = 1; this.shake = 12; this.banner = { t: '', s: '그림자가 짙어져요!', l: 90 }; SFX.tone(110, .7, 'sawtooth', .06, 55); }
+    if (e.tr > 0) { e.tr -= f; e.y += (205 - e.y) * .04; return; } if (!e.pat) { if ((e.gapT -= f) > 0) { this.sway(e, f); return; } const o = ['warp', 'claws', 'twin', 'spears']; e.pat = o[e.pi++ % 4]; e.k = 0; e.s = Math.random() < .5 ? 1 : -1; }
+    const k = e.k += f, on = (a, st, n) => { const q = k - a; return q >= 0 && q % st < f && q / st < n; };
+    if (e.pat === 'warp') { // 사라졌다가 다른 곳에서 나타나 탄을 흩뿌려요
+      const q = (k - 1) % 80; if (q < f) e.alT = 0; if (q >= 24 && q < 24 + f) { let x; do x = rnd(90, W - 90); while (Math.abs(x - e.x) < 130); this.fx.part(e.x, e.y, '#6a3ad0', 20, 5, 30, 5); e.x = x; e.y = rnd(180, 300); e.trail = []; e.alT = 1; this.fx.ring(e.x, e.y, '#b48aff', 130, 26, 7); SFX.tone(500, .25, 'sine', .05, 160); }
+      if (q >= 48 && q < 48 + f) { const n = hot ? 18 : 14, o = rnd(0, TAU); for (let i = 0; i < n; i++) this.eshot(e.x, e.y, o + i / n * TAU, es * .72, { r: 7, c: '#b46bff' }); for (const o of [-.17, 0, .17]) this.eshot(e.x, e.y + 50, a + o, es * 1.08, { r: 6 }); }
+    } else { this.sway(e, f);
+      if (e.pat === 'claws' && on(6, hot ? 56 : 68, 3)) { const s = Math.floor(k / 60) % 2 ? -e.s : e.s; this.hz.push({ k: 'claw', x: P.x, y: P.y, a: PI / 2 + s * rnd(.35, .75), t: 0, warn: 52, act: 12, sd: s }); SFX.tone(700, .2, 'sawtooth', .03, 300); }
+      if (e.pat === 'twin') { e.twT = k < 220 ? 1 : 0; if (on(40, hot ? 40 : 50, 4)) { const L = Math.floor(k / 45) % 2, x = L ? W - e.x : e.x, q = Math.atan2(P.y - e.y - 50, P.x - x); for (let i = -2; i <= 2; i++) this.eshot(x, e.y + 50, q + i * .21, es * .9, { r: 6, c: L ? '#b46bff' : RED }); } }
+      if (e.pat === 'spears' && on(4, hot ? 38 : 46, 5)) { this.hz.push({ k: 'col', x: clamp(P.x + rnd(-24, 24), 30, W - 30), t: 0, warn: 46, act: 24, w: 46, c: '#b46bff', lz: 1 }); let x; do x = rnd(30, W - 30); while (Math.abs(x - P.x) < 110); this.hz.push({ k: 'col', x, t: 0, warn: 46, act: 24, w: 46, c: '#b46bff', lz: 1 }); SFX.tone(1200, .2, 'square', .025, 600); }
+    }
+    if (k >= { warp: 245, claws: 220, twin: 250, spears: 270 }[e.pat]) { e.pat = null; e.gapT = 34; e.alT = 1; e.twT = 0; }
+  },
+  drawShadow(c, e) {
+    const S = shadeCv(), m = META[ME]; if (!S) return; const w = 285, h = w * m.fh / m.fw, f = Math.floor(this.ms / m.dur) % m.n, sx = (f % m.cols) * m.fw, sy = Math.floor(f / m.cols) * m.fh, fl = e.fl > 0 && this.T % 6 < 3;
+    const one = (x, y, al, eye) => { if (al < .02) return; c.save(); c.translate(x, y); c.rotate(PI + e.rot * .8); const put = (cv, ox, oy) => c.drawImage(cv, sx, sy, m.fw, m.fh, -w / 2 + ox, -h / 2 + oy, w, h); c.globalCompositeOperation = 'lighter'; c.globalAlpha = al; if (eye) { glow(c, 0, 0, w * .6, '#5a2ad0', .4); const j = 2.4 + Math.sin(this.T * .13) * 1.2; c.globalAlpha = al * (fl ? 1 : .7); for (const [ox, oy] of [[j, 0], [-j, 0], [0, j], [0, -j]]) put(S.v, ox, oy); } c.globalCompositeOperation = 'source-over'; c.globalAlpha = al * (eye ? .97 : .35); put(eye ? S.k : S.v, 0, 0);
+      if (eye) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = al; for (const q of [-1, 1]) { glow(c, q * w * .02, -h * .39, w * .05, '#c07aff', 1); glow(c, q * w * .02, -h * .39, w * .016, '#ffffff', 1); } } c.restore(); };
+    e.trail.forEach((p, i) => { if (i > 1) one(p.x, p.y - i * 3, e.al * (.34 - i * .06), 0); }); if (e.tw > .02) one(e.x + (W - 2 * e.x) * e.tw, e.y, e.al * e.tw * .8, 1); one(e.x, e.y, e.al, 1);
+    if (!this.paused && this.T % 2 === 0 && e.al > .3) this.fx.p.push({ k: 0, x: e.x + rnd(-100, 100), y: e.y + rnd(-50, 50), vx: rnd(-.5, .5), vy: rnd(-2.2, -.8), c: '#5a2ad0', l: 34, ml: 34, r: rnd(3, 8) });
+  },
 
   /* ---- 종말룡 아포칼리온 ---- */
   addApoc() {
@@ -236,7 +301,7 @@ export const FINAL = {
   finAct() {
     const F = this.fin, P = this.pl, e = this.boss; if (!this.alive && F.st === 'gather') return; const t = ++F.t;
     if (F.st === 'gather') { this.gauge = 100; this.hole.tr = 30 + t * .15; if (t % 60 === 0) { SFX.tone(t > 480 ? 880 : 520, .14, 'square', .045, t > 480 ? 880 : 520); this.shake = Math.max(this.shake, 6 + t * .012); }
-      if (t >= 720) { this.fin = null; this.hole = null; this.flash = 20; this.shake = 30; SFX.boom(true); this.fx.ring(W / 2, 392, '#ff5a3a', 620, 40, 16); e.hp = e.mhp * .08; e.tr = 60; e.gapT = 40; this.gauge = 30; this.banner = { t: '', s: '아포칼리온이 힘을 되찾았어요!', l: 110 }; P.inv = 0; P.hp = Math.max(1, P.hp - 1); this.hurtMe(); } return; }
+      if (t >= 720) { this.fin = null; this.hole = null; this.flash = 20; this.shake = 30; SFX.boom(true); this.fx.ring(W / 2, 392, '#ff5a3a', 620, 40, 16); e.hp = e.mhp * .08; e.tr = 60; e.gapT = 40; this.gauge = 30; this.banner = { t: '', s: '아포칼리온이 힘을 되찾았어요!', l: 110 }; P.inv = 0; P.hp = Math.max(1, P.hp - 2); this.hurtMe(); } return; }
     if (F.st === 'strike') { P.cd = 9; P.stun = 0; P.clone = 0; P.tilt = 0; this.drag.dx = this.drag.dy = 0; const k = Math.min(1, t / 60), q = k * k * (3 - 2 * k); P.x = F.px + (W / 2 - F.px) * q; P.y = F.py + (770 - F.py) * q; F.cr = CREW.map((id, i) => { const s = clamp((t - 14 - i * 9) / 52, 0, 1), u = 1 - (1 - s) ** 3, x = [84, 184, W - 184, W - 84][i], y = [610, 706, 706, 610][i]; return { id, x, y: H + 180 + (y - H - 180) * u + Math.sin(t * .06 + i) * 5 * s }; });
       if (t === 20) this.banner = { t: '', s: '모든 별빛이 하나로!', l: 120 }; if (t > 14 && t < 60 && t % 9 === 5) SFX.tone(400 + t * 9, .3, 'triangle', .06, 900 + t * 9);
       if (t === 92) { SFX.boom(true); this.flash = 10; } if (t >= 92) { F.pw = Math.min(1, (t - 92) / 26); this.shake = Math.max(this.shake, 6 + (t - 92) * .07); this.hole.tr = Math.max(2, this.hole.tr - .75); if (t % 5 === 0) SFX.tone(260 + (t - 92) * 4, .12, 'sawtooth', .03, 420 + (t - 92) * 5); const A = this.aimPt(); this.fx.part(A.x + rnd(-50, 50), A.y + rnd(-40, 40), ['#ffe27a', '#c58aff', '#8affe0', '#ffffff'][t % 4], 5, 9, 30, 5); if (t % 3 === 0) this.fx.rock(A.x + rnd(-90, 90), A.y + rnd(-60, 30), rnd(4, 12), rnd(4, 9), '#3a3a44'); if (e) { e.hp = Math.max(1, e.hp * .97); e.fl = 4; e.kick = Math.min(14, (e.kick || 0) + 3); this.fx.num(e, A.x + rnd(-70, 70), A.y + rnd(-40, 40), rnd(9e4, 3e5), true); } }

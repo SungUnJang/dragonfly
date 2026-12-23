@@ -297,5 +297,5 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .etitle{border:2px solid #ffd86b;border-radius:1em;padding:.5em 1.6em .6em;background:#1a1040cc;box-shadow:0 0 1.4em #ffb35a55}
 .etitle small{display:block;color:#cfc8ff;font-size:.8em}.result .etitle b{font-size:1.7em;color:#ffe27a}
 .result.ending .e2{font-size:.9em;color:#cfc8ff}
-.hofcell.fin{flex-direction:column;gap:.1em;line-height:1.05}.hofcell.fin span{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.92em}
-.ftitle{font-style:normal;font-size:.58em;line-height:1.1;padding:.14em .8em;border-radius:99px;background:linear-gradient(90deg,#2a1a6a,#6a2ad0);color:#ffe9a0;flex:none}
+.hofcell.fin{gap:.35em}.hofcell.fin span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ftitle{font-style:normal;font-size:.62em;line-height:1.2;padding:.22em .7em;border-radius:99px;background:linear-gradient(90deg,#2a1a6a,#6a2ad0);color:#ffe9a0;flex:none}
