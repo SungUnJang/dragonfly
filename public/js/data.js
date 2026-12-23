@@ -64,11 +64,13 @@ export const DRAGONS = RAW.map((r, id) => ({
   dw: r[1] === 5 ? 200 : r[1] === 4 ? 176 : [92, 100, 110, 124][r[1]],
   am: 1 // 드래곤별 공격력 조정 (아래 TUNE)
 }));
-// 드래곤별 밸런스 조정: 이름: { am: 공격력 배율, hp: 체력 }
+// 드래곤별 밸런스 조정: 이름: { atk: 공격력, am: 공격력 배율, rate: 1초에 쏘는 횟수(스토리), spd: 이동 속도, hp: 체력 }
 const TUNE = {
-  '공허의 여섯날개': { am: .8 * .95, hp: 6 }, '성운의 천칭룡': { am: .75 * .95, hp: 7 },
-  '시초의 잠자리': { am: 1.05 }, '창공의 새벽룡': { am: 1.05 },
-  '만유의 유일룡': { atk: 1200, hp: 9 }
+  '시초의 잠자리': { atk: 1090, spd: 6 },
+  '공허의 여섯날개': { atk: 742, rate: 6, spd: 6, hp: 6 },
+  '창공의 새벽룡': { atk: 1090, rate: 9 },
+  '성운의 천칭룡': { am: .75 * .95, rate: 7, spd: 6, hp: 7 },
+  '만유의 유일룡': { atk: 1300, spd: 7, hp: 9 }
 };
 
 // 스토리 모드: 모든 드래곤은 처음엔 한 발씩 쏘고, 버프로 강해져요.
@@ -76,17 +78,20 @@ const TUNE = {
 // 등급이 오를수록 용도 커지고 공격 범위(탄 크기·간격)도 넓어져요
 export const TSCALE = [1, 1.15, 1.32, 1.52, 1.78, 2.05];
 export function storyGun(d) {
-  const w = d.w, rs = Math.max(6, Math.min(16, w.r));
+  const w = d.w, rs = d.iv || Math.max(6, Math.min(16, w.r));
   let v = 1 + Math.max(-.15, Math.min(.15, (w.d * w.n * 10 / w.r - 1.6) * .08));
   if (w.flame || w.li) v *= 1.25; if (w.pr) v *= .88; if (w.ho) v *= .9; if (w.ex) v *= .9;
   return { rate: rs, dmg: 10 * v * rs / 60 * TIERS[d.tier].m * d.am };
 }
-for (const d of DRAGONS) { const t = TUNE[d.name]; if (!t) continue; if (t.hp) d.hp = t.hp; if (t.am) d.am = t.am;
+for (const d of DRAGONS) { const t = TUNE[d.name]; if (!t) continue; if (t.hp) d.hp = t.hp; if (t.spd) d.spd = t.spd; if (t.rate) d.iv = 60 / t.rate; if (t.am) d.am = t.am;
   if (t.atk) d.am = t.atk / (storyGun(d).dmg * 60 / storyGun(d).rate * 10); }
 export function dragonStats(d) {
   const g = storyGun(d);
   return { atk: Math.round(g.dmg * 60 / g.rate * 10), rate: +(60 / g.rate).toFixed(1), spd: d.spd, hp: d.hp };
 }
+// 응애·레어·유니크·전설: 공격 속도와 이동 속도를 정수로 반올림해요. 하나라도 내려간 용은 대신 공격력 +3%
+for (const d of DRAGONS) { if (d.tier > 3) continue; const { rate } = dragonStats(d), r = Math.round(rate), v = Math.round(d.spd);
+  if (r < rate || v < d.spd) d.am *= 1.03; if (r !== rate) d.iv = 60 / r; d.spd = v; }
 
 export const EGGS = [
   { n: '레어알', p: 6000, odds: [[1, 1]] },

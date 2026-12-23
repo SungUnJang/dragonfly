@@ -439,6 +439,8 @@ export class Story extends Base {
   get er() { return this.lu ? [6, 6, 8, 10][this.round] : this.round; }
   isB(r) { return this.lu ? r === 3 : r % 5 === 0; }
   get F() { return this.ch ? chF(Math.max(1, this.er)) * (this.st.hm || 1) * (this.lu ? (this.round <= 1 ? .4 : 1) : this.si >= 8 && this.round <= 4 ? .8 : 1) : hpF(this.S, Math.max(1, this.round)); }
+  // 발사 간격(프레임). 공속이 딱 떨어지지 않는 용(6.5 등)은 반올림하지 않고 남은 만큼 다음 발에 이어서 맞춰요
+  get gap() { const v = this.gun.rate * Math.pow(.9, this.bf.spd); return Math.max(3, Number.isInteger(this.gun.rate) ? Math.round(v) : v); }
   get es() { return 2.5 + this.lv * .36 + this.er * (this.ch ? .09 : .05); }
   get rm() { return this.ch ? (.75 + this.er * .03) * (this.si === 8 ? (this.megaSeen ? .9 : 1.02) : this.au ? (this.round <= 2 ? 1.15 : 1.45) : this.lu ? 1.4 : 1) : 1 + this.lv * .18 + this.round * .028; }
   onKey(e) { if (e.code === 'KeyX' || e.code === 'KeyK') this.special(); if (e.code === 'KeyP' || e.code === 'Escape') this.o.onPause && this.o.onPause(); }
@@ -709,7 +711,7 @@ export class Story extends Base {
   // 체력은 지금 화력에 맞춰 정해요: 화면을 꽉 막고 내려와서, 닿기 전에 필살기까지 써서 부숴야 해요
   addMega(x) {
     this.megaSeen = 1; this.gauge = Math.max(this.gauge, 90); // 부딪히면 즉사라서 필살기를 곧 쓸 수 있게 해 줘요
-    const B = this.bf, n = 1 + B.multi, dps = this.gun.dmg * (1 + .12 * B.atk) * (n > 1 ? .8 * n : 1) * 60 / Math.max(3, Math.round(this.gun.rate * Math.pow(.9, B.spd)));
+    const B = this.bf, n = 1 + B.multi, dps = this.gun.dmg * (1 + .12 * B.atk) * (n > 1 ? .8 * n : 1) * 60 / this.gap;
     return this.addRock(x, ET.mega.r, { type: 'mega', big: 1, hp: dps * 33, y: -ET.mega.r - 20, vx: 0, vy: .7, ga: .0004, vr: (Math.random() < .5 ? -1 : 1) * .0025, sh: [...Array(22)].map(() => rnd(.965, 1)), cr: [...Array(13)].map(() => [rnd(0, TAU), rnd(.12, .82), rnd(.05, .15)]), sc: ET.mega.sc, g: 0 });
   }
   drawRock(c, e) {
@@ -960,7 +962,7 @@ export class Story extends Base {
       this.drag.dx = this.drag.dy = 0; P.x = clamp(P.x, 26, W - 26); P.y = clamp(P.y, this.lu && this.boss ? MB + 48 : 110, H - 70);
       if (this.ch) this.solid();
       P.tilt += (clamp((P.x - ox) / 8, -1, 1) * .28 - P.tilt) * .2; if (P.inv > 0) P.inv--; if (P.clone > 0) P.clone--; if (P.slow > 0) P.slow--;
-      if (--P.cd <= 0 && !(P.stun > 0)) { this.fire(); P.cd = Math.max(3, Math.round(this.gun.rate * Math.pow(.9, this.bf.spd))); }
+      if (--P.cd <= 0 && !(P.stun > 0)) { this.fire(); P.cd = Math.max(-1, P.cd) + this.gap; }
       this.gauge = Math.min(100, this.gauge + .03);
     }
     if (this.state === 'wave') {
