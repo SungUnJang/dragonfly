@@ -66,10 +66,10 @@ export const DRAGONS = RAW.map((r, id) => ({
 }));
 // 드래곤별 밸런스 조정: 이름: { atk: 공격력, am: 공격력 배율, rate: 1초에 쏘는 횟수(스토리), spd: 이동 속도, hp: 체력 }
 const TUNE = {
-  '시초의 잠자리': { atk: 1090, spd: 6 },
-  '공허의 여섯날개': { atk: 742, rate: 6, spd: 6, hp: 6 },
-  '창공의 새벽룡': { atk: 1090, rate: 9 },
-  '성운의 천칭룡': { am: .75 * .95, rate: 7, spd: 6, hp: 7 },
+  '시초의 잠자리': { atk: 1050, spd: 6 },
+  '공허의 여섯날개': { atk: 727, rate: 6, spd: 6, hp: 6 },
+  '창공의 새벽룡': { atk: 1050, rate: 9 },
+  '성운의 천칭룡': { atk: 712, rate: 7, spd: 6, hp: 7 },
   '만유의 유일룡': { atk: 1300, spd: 7, hp: 9 }
 };
 
