@@ -7,7 +7,7 @@ import META from '../assets/sprites/meta.js';
 import { DRAGONS } from './data.js';
 
 const PI = Math.PI, ME = 36, CREW = [33, 32, 35, 34]; // 함께 싸우러 오는 8~11스테이지 전용 드래곤
-const RN = ['', '별빛의 잔해', '흩어진 소행성', '꺼져 가는 오로라', '검은 행성', '중간 보스 라운드', '무너진 궤도', '빛을 잃은 성운', '두 번째 검은 행성', '마지막 일식', '최종 보스 라운드'];
+const RN = ['', '별빛의 잔해', '흩어진 소행성', '별이 꺼진 하늘', '검은 행성', '중간 보스 라운드', '무너진 궤도', '검은 소용돌이', '두 번째 검은 행성', '마지막 일식', '최종 보스 라운드'];
 const RS = [11, 7, 8, 9, 8, 11, 7, 9, 10, 10, 11]; // 라운드마다 나오는 몬스터 (7~10 = 8~11스테이지)
 const RQ = [0, 40, 40, 42, 42, 12, 56, 54, 52, 64, 0]; // 잡아야 할 수
 const RH = [0, 0, 1, 1, 1, 0, 2, 2, 1, 2, 0]; // 블랙홀 수
@@ -77,7 +77,7 @@ function crackCv() {
 const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 const perp = (px, py, x, y, a) => Math.abs((px - x) * Math.sin(a) - (py - y) * Math.cos(a));
 const ORDER = { 1: ['flame', 'tail', 'dive', 'burst', 'tail', 'flame', 'dive'], 2: ['orbit', 'arms', 'debris', 'inhale', 'arms', 'orbit', 'debris'], 3: ['lasers', 'claw', 'rain', 'spiral', 'lasers', 'roar', 'claw'] };
-const DUR = { flame: 240, tail: 280, dive: 250, burst: 210, orbit: 260, arms: 320, debris: 260, inhale: 240, lasers: 250, claw: 270, rain: 260, spiral: 230, roar: 220 };
+const DUR = { flame: 240, tail: 205, dive: 250, burst: 210, orbit: 260, arms: 320, debris: 260, inhale: 240, lasers: 250, claw: 270, rain: 260, spiral: 230, roar: 220 };
 
 export const FINAL = {
   finInit() {
@@ -85,8 +85,8 @@ export const FINAL = {
   },
   // 라운드마다 지난 스테이지의 몬스터와 장치가 돌아와요
   finRound(r) {
-    this.si = RS[r]; this.au = this.si === 9; this.col = 0; this.E = []; this.brT = 220; this.brN = 0; this.megaSeen = 0; this.lzT = 240;
-    this.quota = RQ[r]; this.gimT = this.au ? 60 : 200; this.emT = r === 7 ? 420 : 9e9; this.stT = 9e9; this.wlT = 110; this.bhN = RH[r]; this.bhT = 330;
+    this.si = RS[r]; this.au = false; this.col = 0; this.E = []; this.brT = 220; this.brN = 0; this.megaSeen = 0; this.lzT = 240;
+    this.quota = RQ[r]; this.gimT = 200; this.emT = 9e9; this.stT = 9e9; this.wlT = 110; this.bhN = RH[r]; this.bhT = 330;
     if (r === 4 || r === 8) this.later(260, () => { if (this.round === r && this.state === 'wave') this.megaWarn(); }); // 거대한 검은 행성
     return RN[r];
   },
@@ -117,7 +117,8 @@ export const FINAL = {
 
   // 12스테이지에서는 벽을 따로 다뤄요. 처리했으면 true
   finGim() {
-    if (this.si === 7 || this.si === 11) { this.gimT = 60; return true; } if (this.si !== 10) return false; const P = this.pl;
+    if (this.round === 7 && !this.boss && this.kills < this.quota) { this.gimT = 620; if (!this.E.some(q => q.type === 'bh' && !q.dead)) this.hz.push({ k: 'em', m: 'helix', x: W / 2, y: 190, t: 0, warn: 70, life: 330, n: 0 }); else this.gimT = 120; return true; } // 7라운드: 이중 나선 탄막
+    if (this.si === 7 || this.si === 9 || this.si === 11) { this.gimT = 60; return true; } if (this.si !== 10) return false; const P = this.pl;
     if (!this.E.some(e => e.big)) this.hz.push({ k: 'rw', x: Math.random() < .5 ? clamp(P.x, 40, W - 40) : rnd(40, W - 40), t: 0, warn: 48, r: rnd(24, 42) }); this.gimT = 230; return true;
   },
 
@@ -209,8 +210,8 @@ export const FINAL = {
   p_flame(e, k, on, a, es, pg, f) { const tx = W / 2 + Math.sin(k * .031 * e.s) * 185, ox = e.x; e.x += (tx - e.x) * .08 * f; e.y += (196 - e.y) * .06 * f; e.rotT = clamp((ox - e.x) * .05, -.25, .25);
     if (k > 24 && k < 222 && Math.floor(k) % (pg > .5 ? 4 : 5) === 0) { const w = PI / 2 + Math.sin(k * .085) * .52; this.eshot(e.x, e.y + 74, w + rnd(-.09, .09), es * rnd(.92, 1.14), { r: 7, c: '#ff6a2a' }); this.fx.part(e.x + rnd(-8, 8), e.y + 78, '#ff8a3a', 2, 4, 18, 5); if (Math.floor(k) % 20 === 0) SFX.noise(.16, .03, 700); }
     if (on(60, 62, 3)) for (const o of [-.2, 0, .2]) this.eshot(e.x, e.y + 60, a + o, es * 1.15, { r: 6 }); },
-  p_tail(e, k, on, a, es, pg, f) { this.sway(e, f); const s = e.s; if (k === f || on(2, 9999, 1)) e.s0 = this.pl.x < W / 2 ? 0 : 1; const hit = q => { this.hz.push({ k: 'tail', side: q, t: 0, warn: 52, act: 16 }); SFX.tone(260, .4, 'sawtooth', .05, 620); };
-    if (on(4, 9999, 1)) hit(e.s0); if (on(84, 9999, 1)) hit(1 - e.s0); if (on(164, 9999, 1)) hit(this.pl.x < W / 2 ? 0 : 1); if (on(40, 44, 5)) this.eshot(e.x, e.y + 60, a, es, { r: 7 }); },
+  p_tail(e, k, on, a, es, pg, f) { this.sway(e, f); const s = e.s; if (k === f || on(2, 9999, 1)) e.s0 = this.pl.x < W / 2 ? 0 : 1; const hit = q => { this.hz.push({ k: 'tail', side: q, t: 0, warn: 39, act: 12 }); SFX.tone(260, .4, 'sawtooth', .05, 620); };
+    if (on(4, 9999, 1)) hit(e.s0); if (on(66, 9999, 1)) hit(1 - e.s0); if (on(128, 9999, 1)) hit(this.pl.x < W / 2 ? 0 : 1); if (on(40, 44, 4)) this.eshot(e.x, e.y + 60, a, es, { r: 7 }); },
   p_dive(e, k, on, a, es, pg, f) { // 화면을 가로지르는 돌진 두 번
     if (e.dash) { const d = e.dash; d.t += f; const q = clamp((d.t - d.warn) / 26, 0, 1); if (d.t < d.warn) { e.x = d.x0; e.y = d.y0; } else { const ox = e.x, oy = e.y; e.x = d.x0 + (d.x1 - d.x0) * q; e.y = d.y0 + (d.y1 - d.y0) * q; e.rot = e.rotT = Math.atan2(d.y1 - d.y0, d.x1 - d.x0) - PI / 2; this.shake = Math.max(this.shake, 7);
         this.fx.glow((ox + e.x) / 2, (oy + e.y) / 2, '#8a3aff', 110, 14); if (Math.floor(d.t) % 3 === 0 && e.y > 60 && e.y < H) for (const s of [-1, 1]) this.eshot(e.x, e.y, Math.atan2(d.y1 - d.y0, d.x1 - d.x0) + s * PI / 2, .6, { r: 6, ac: .035, mx: es * .72 });
