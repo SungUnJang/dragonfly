@@ -7,7 +7,7 @@ export const BUFFS = {
   atk: { n: '공격력 증가', d: '모든 탄의 피해 +12%', c: '#ff6b6b', ic: '공', max: 10 },
   spd: { n: '공격 속도 증가', d: '발사 간격 10% 단축', c: '#4fa8ff', ic: '속', max: 6 },
   multi: { n: '탄수 증가', d: '나란히 쏘는 탄 +1발', c: '#f5b82e', ic: '탄', max: 4 },
-  heal: { n: '체력 회복', d: '하트를 모두 채워요', c: '#5cc96a', ic: '+', max: 99 }
+  heal: { n: '최대 체력 +1', d: '최대 체력이 1 늘고 하트를 한 칸 회복해요', c: '#5cc96a', ic: '+', max: 99 }
 };
 const UP = ['atk', 'spd', 'multi'];
 
@@ -469,19 +469,11 @@ export class Story extends Base {
     if (r >= this.R) { this.state = 'end'; this.banner = { t: '스테이지 정복!', s: this.st.n, l: 999 }; this.pl.inv = 999; setTimeout(() => this.o.onEnd({ cleared: this.cleared, score: this.score, done: true }), 2000); return; }
     this.banner = { t: `${this.S}-${r} 클리어!`, s: '', l: 80 };
     SFX.tone(523, .4, 'sine', .05, 1046);
-    if (this.isB(r)) this.later(60, () => this.offerChoice(true));
-  }
-  // 버프 고르기: 아이템을 먹거나 중간 보스를 잡으면 멈추고 고름
-  offerChoice(reward) {
-    const keys = UP.filter(k => this.bf[k] < BUFFS[k].max);
-    if (!keys.length) { this.score += 500; return; }
-    this.paused = true; this.choosing = true;
-    this.o.onChoice(keys.map(k => ({ k, ...BUFFS[k], lv: this.bf[k] || 0 })), k => { this.applyBuff(k); this.paused = false; this.choosing = false; }, reward ? '보스 보상! 능력을 골라요' : '강화 오브! 능력을 골라요');
+    if (this.isB(r)) this.later(30, () => this.drop(clamp(this.pl.x, 60, W - 60), 150, 'orb')); // 중간 보스 보상: 강화 오브 하나
   }
   applyBuff(k) {
     const P = this.pl, B = BUFFS[k];
-    if (k === 'heal') P.hp = P.mhp; else this.bf[k] = Math.min(B.max, this.bf[k] + 1);
-    if (this.full) for (const it of this.items) if (it.k === 'orb') it.k = 'gem';
+    if (k === 'heal') { P.mhp++; P.hp = Math.min(P.mhp, P.hp + 1); } else this.bf[k] = Math.min(B.max, this.bf[k] + 1);
     this.fx.ring(P.x, P.y, B.c, 80, 24, 6); this.fx.part(P.x, P.y, B.c, 16, 4, 26, 3); SFX.pick();
     this.pop = { t: B.n + (k !== 'heal' ? ` Lv.${this.bf[k]}` : ''), c: B.c, l: 70 };
   }
@@ -534,7 +526,7 @@ export class Story extends Base {
       const a = mk(0), b = mk(1); a.mate = b; b.mate = a; this.boss = a; this.banner = { t: '중간 보스!', s: this.st.mid, l: 150 }; SFX.tone(90, 1, 'sawtooth', .08, 60); this.shake = 12; return;
     }
     const fin = this.round === this.R, def = BOSS[this.si][fin ? 'fin' : 'mid'], lvl = fin ? 3 : this.round / 5;
-    const hp = (fin ? 720 * (this.si === 5 ? 1.6 : this.ch ? 1.25 * .75 * (this.st.bm || 1) : 1) : 240 * (1 + (lvl - 1) * .25) * (this.si === 8 ? .7 : 1)) * this.F * (this.ch ? 2 : 1); // 챌린저스 보스 체력 2배
+    const hp = fin && this.st.bhp || (fin ? 720 * (this.si === 5 ? 1.6 : this.ch ? 1.25 * .75 * (this.st.bm || 1) : 1) : 240 * (1 + (lvl - 1) * .25) * (this.si === 8 ? .7 : 1)) * this.F * (this.ch ? 2 : 1); // 챌린저스 보스 체력 2배
     if (this.lu) { const e = this.addE('grunt', W / 2, -698, { type: 'boss', boss: 1, moon: 1, fin, draw: 'moon', pats: def.pats, hp, r: MR, sc: 8000 * this.S, g: 30 }); Object.assign(e, { mhp: hp, ph: 0, pt: 0, pi: 0, et: 780, es: 0, eT: 0, gx: W / 2 }); this.boss = e; this.banner = { t: '최종 보스!', s: this.st.boss, l: 150 }; SFX.tone(70, 1.4, 'sawtooth', .08, 45); this.shake = 18; return; }
     const e = this.addE('grunt', W / 2, -150, { type: 'boss', boss: 1, fin, draw: def.draw, pats: fin ? def.pats : def.pats.slice(0, lvl + 2), hp, r: this.si === 8 ? (fin ? 122 : 62) : fin ? 72 : 58, sc: fin ? 8000 * this.S : 2500 * this.S, g: 30 });
     e.mhp = hp; e.ph = 0; this.boss = e; this.mbT = 600;
@@ -907,14 +899,25 @@ export class Story extends Base {
     if (e.type === 'splitter') for (let i = -1; i <= 1; i++) this.addE('mini', e.x + i * 18, e.y, { vy: 2.8 + Math.abs(i) * .3 });
     if (e.boss && e.mate && !e.mate.dead) { this.boss = e.mate; this.shake = 14; this.eb = []; this.banner = { t: '', s: e.q ? '홀로 남은 루미가 분노했어요!' : '홀로 남은 녹스가 분노했어요!', l: 110 }; return; }
     if (e.boss) { this.boss = null; this.shake = 26; this.flash = 14; this.eb = []; this.hz = []; for (let i = 0; i < 10; i++) this.drop(e.x + rnd(-80, 80), e.y + rnd(-50, 50), 'gem'); this.drop(e.x - 24, e.y, 'heart'); this.drop(e.x + 24, e.y, 'heart'); this.later(60, () => this.roundClear()); return; }
-    // 강화 오브: 일반 적 2.8%, 단단한 적(tank) 24%, 분열된 꼬마 0.4% · 체력 회복은 보스를 잡을 때만
+    if (this.healDrop(e)) return;
+    // 강화 오브: 일반 적 2.8%, 단단한 적(tank) 24%, 분열된 꼬마 0.4% · 체력 하트는 보스를 잡을 때만
     const r = Math.random(), rate = (e.type === 'tank' ? .24 : e.type === 'mini' ? .004 : .028) * (this.si >= 8 ? (this.round <= 4 ? 1.6 : 1.35) : 1);
     if (this.lu) { if (e.type === 'knight' ? r < (this.boss ? .3 : .4) : false) this.drop(e.x, clamp(e.y, 60, H - 120), 'orb'); else if (r < .3) this.drop(e.x, e.y, 'gem'); return; } // 11스테이지: 강화 오라는 창기사에게서만
      // 9스테이지는 몬스터가 적은 만큼 오브가 더 잘 나와요
     if (r < rate) this.drop(e.x, e.y, 'orb'); else if (r < .34) this.drop(e.x, e.y, 'gem');
   }
   get full() { return UP.every(k => this.bf[k] >= BUFFS[k].max); } // 강화를 모두 끝냈는지
-  drop(x, y, k) { if (k === 'orb' && this.full) k = 'gem'; this.items.push({ x, y, k, vy: -1.5, t: 0 }); }
+  // 강화 오브는 공격력·공속·탄수 중 하나로 정해져 나와요. 끝까지 올린 능력은(떠 있는 오브까지 세어) 더 나오지 않아요
+  drop(x, y, k) {
+    let b; if (k === 'orb') { const ks = UP.filter(u => this.bf[u] + this.items.filter(i => i.k === 'orb' && i.b === u && !i.dead).length < BUFFS[u].max); if (ks.length) b = ks[Math.random() * ks.length | 0]; else k = 'gem'; }
+    this.items.push({ x, y, k, b, vy: -1.5, t: 0 });
+  }
+  // 체력 오브(최대 체력 +1, 한 칸 회복): 한 판에 딱 한 번. 보통 40% 지점에서, 체력이 60% 이하면 20% 지점부터 적이 떨어뜨려요
+  healDrop(e) {
+    const P = this.pl, r = this.round; if (this.healed || P.hp <= 0) return false;
+    if (!(r >= Math.ceil(this.R * .4) && (this.boss || this.kills >= this.quota / 2) || r >= Math.max(2, Math.ceil(this.R * .2)) && P.hp <= P.mhp * .6)) return false;
+    this.healed = 1; this.drop(clamp(e.x, 40, W - 40), clamp(e.y, 60, H - 200), 'heal'); return true;
+  }
   chain(from, n, dmg) { let cur = from; const hit = new Set([from]); for (let i = 0; i < n; i++) { let b = null, bd = 160 * 160; for (const e of this.E) { if (e.dead || hit.has(e)) continue; const d = d2(cur, e); if (d < bd) { bd = d; b = e; } } if (!b) break; this.fx.bolt(cur.x, cur.y, b.x, b.y, '#dfe6ff', 8); this.hitE(b, dmg * .8); hit.add(b); cur = b; } }
   get alive() { return this.state !== 'end' && this.state !== 'dead'; }
   // 부활의 영약: 최대 체력의 절반(올림)으로 되살아나 잠깐 무적으로 이어서 진행
@@ -1033,16 +1036,14 @@ export class Story extends Base {
     }
     this.hz = this.hz.filter(z => !z.done);
     if (this.ch && this.alive) this.solid();
-    let picked = null;
     for (const it of this.items) { it.t++; it.vy = Math.min(it.vy + .06, 1.8); it.y += it.vy;
       if (this.alive) { const d = d2(it, P); if (d < 120 * 120) { const a = Math.atan2(P.y - it.y, P.x - it.x); it.x += Math.cos(a) * 6; it.y += Math.sin(a) * 6; }
         if (d < 34 * 34) { it.dead = 1;
           if (it.k === 'gem') { this.score += 50; this.gauge = Math.min(100, this.gauge + 1); SFX.tone(1320, .06, 'sine', .025); }
           else if (it.k === 'heart') { if (P.hp < P.mhp) { P.hp++; this.pop = { t: '체력 회복', c: '#5cc96a', l: 60 }; } else this.score += 300; SFX.pick(); }
-          else if (it.k === 'orb' && !picked) picked = it; } } }
+          else if (it.k === 'orb') this.applyBuff(it.b); else if (it.k === 'heal') this.applyBuff('heal'); } } }
     this.items = this.items.filter(i => !i.dead && i.y < H + 20);
     this.stepSpecials();
-    if (picked) { SFX.pick(); this.offerChoice(false); }
     this.o.onHud && this.T % 6 === 0 && this.o.onHud({ ready: this.gauge >= 100 });
   }
 
@@ -1256,9 +1257,10 @@ export class Story extends Base {
     const b = Math.sin(it.t * .12) * 2; c.save(); c.translate(it.x, it.y + b);
     if (it.k === 'gem') { c.rotate(it.t * .05); c.fillStyle = '#8ff0ff'; c.strokeStyle = '#1f6f8a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 0); c.lineTo(0, 8); c.lineTo(-6, 0); c.closePath(); c.fill(); c.stroke(); }
     else if (it.k === 'heart') { heart(c, 0, 0, 28, true); c.strokeStyle = '#fff'; c.lineWidth = 1.5; }
-    else { glow(c, 0, 0, 30, `#ffffff`, .5); const g = c.createConicGradient ? c.createConicGradient(it.t * .08, 0, 0) : null;
-      if (g) { ['#ff6b6b', '#f5b82e', '#5cc96a', '#4fa8ff', '#b46bff', '#ff6b6b'].forEach((col, i) => g.addColorStop(i / 5, col)); c.fillStyle = g; } else c.fillStyle = '#f5b82e';
-      c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#fff'; c.font = `16px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('강', 0, 1); }
+    else { const B = it.k === 'heal' ? { c: '#ff5c8a' } : BUFFS[it.b], R = it.k === 'heal' ? 20 : 17, p = 1 + Math.sin(it.t * .16) * .05; c.scale(p, p); glow(c, 0, 0, R * 2.3, B.c, .75); // 공(빨강) · 속(파랑) · 탄(노랑) · 체력(하트)
+      c.fillStyle = it.k === 'heal' ? '#fff4f8' : B.c; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.38)'; c.beginPath(); c.ellipse(-R * .3, -R * .45, R * .45, R * .26, -.5, 0, TAU); c.fill(); c.strokeStyle = 'rgba(12,8,30,.55)'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, R + 1, 0, TAU); c.stroke(); c.strokeStyle = it.k === 'heal' ? B.c : '#fff'; c.lineWidth = 3; c.stroke();
+      c.strokeStyle = hexA(B.c, .8); c.lineWidth = 2; for (const a of [0, Math.PI]) { c.beginPath(); c.arc(0, 0, R + 6, it.t * .07 + a, it.t * .07 + a + 1.7); c.stroke(); }
+      if (it.k === 'heal') heart(c, 0, 1, 24, true); else { c.font = `18px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = 'rgba(12,8,30,.6)'; c.strokeText(B.ic, 0, 1); c.fillStyle = '#fff'; c.fillText(B.ic, 0, 1); } }
     c.restore();
   }
   hud(c) {
