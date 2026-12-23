@@ -5,6 +5,10 @@ body::before{content:"";position:fixed;inset:-40px;background:url(../assets/ui/m
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* 파이널 시즌 메인 화면: 위아래 여백도 우주 배경으로 */
+body.final{background:#040a2a}
+body.final #stage::before{content:"";position:absolute;inset:-40px;background:url(../assets/ui/menu.webp) center/cover;filter:blur(18px) brightness(.7)}
+body.final #box{background:#040a2a;z-index:1;box-shadow:0 0 40px #000a}
 #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 #box{position:relative;overflow:hidden;background:#1d3a14;box-shadow:0 0 60px #0008;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:.4em;background:#6fbaf5}
@@ -14,6 +18,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 /* 화면 */
 .scr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .picscr{background:#1d3a14}
+.picscr.final{background:#040a2a}
 .pic,.pic2{position:relative;background-size:100% 100%;background-repeat:no-repeat;flex:none}
 .pic2{width:88%}
 .hs{position:absolute;background:transparent;border:0;padding:0;border-radius:.8em}
@@ -267,7 +272,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .pic2.ipopw{width:80%}
 .eglock.done{color:#9fe8a0;border-color:#3f7a3a}
 .pic2.noticew{width:86%}
-.ntext{position:absolute;overflow-y:auto;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;color:#2f4a22;font-family:'Gowun Dodum','Jua',sans-serif;font-weight:700;font-size:.82em;line-height:1.55;padding:.2em .3em;scrollbar-width:thin;scrollbar-color:#8bb36e transparent}
+.ntext{position:absolute;overflow-y:auto;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;color:#f3ead6;font-family:'Gowun Dodum','Jua',sans-serif;font-weight:700;font-size:.82em;line-height:1.55;padding:.2em .3em;scrollbar-width:thin;scrollbar-color:#6f86d6 transparent}
 .nedit{display:flex;flex-direction:column;gap:.4em;margin:.2em 0 .9em;padding:.7em;border-radius:.7em;background:#0003;border:2px solid #fff2}
 .nedit textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:.85em}
 .nedit .nrow{display:flex;justify-content:space-between;align-items:center;gap:.4em;flex-wrap:wrap;font-size:.8em}

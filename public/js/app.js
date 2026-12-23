@@ -38,7 +38,7 @@ function hs(p, r, label, fn) { const b = place(p, r, el('button', 'hs')); b.setA
 function input(p, r, ph, type = 'text') { const i = place(p, r, el('input', 'pinp')); i.placeholder = ph; i.type = type; i.autocomplete = 'off'; i.spellcheck = false; return i; }
 let toastT; function toast(m) { let t = $('#toast'); if (!t) { t = el('div', '', ''); t.id = 'toast'; box.append(t); } t.textContent = m; t.className = 'on'; box.append(t); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 2600); }
 let cur = null;
-function show(node) { if (cur) { cur._cleanup && cur._cleanup(); cur.remove(); } $('#toast') && $('#toast').classList.remove('on'); box.append(node); cur = node; fit(); }
+function show(node) { if (cur) { cur._cleanup && cur._cleanup(); cur.remove(); } $('#toast') && $('#toast').classList.remove('on'); box.append(node); cur = node; document.body.classList.toggle('final', node.classList.contains('final')); fit(); }
 function scr(cls) { return el('section', 'scr ' + (cls || '')); }
 function modal(inner, cls = '') { const m = el('div', 'modal ' + cls); m.append(inner); (cur || box).append(m); return m; }
 function loadImg(src) { return new Promise(res => { const i = sprite(src); if (i.complete && i.naturalWidth) return res(); i.onload = i.onerror = () => res(); }); }
@@ -115,10 +115,10 @@ function busy(on) { let b = $('#busy'); if (!b) { b = el('div', '', '<i></i>'); 
 
 /* ---------- 시작 화면 ---------- */
 function menu() {
-  const s = scr('picscr'), p = pic('menu', UI.menu.w, UI.menu.h); s.append(p);
+  const s = scr('picscr final'), p = pic('menu', UI.menu.w, UI.menu.h); s.append(p);
   const acts = [stageSelect, lobby, () => hof(0), () => shop(0), () => dex(me.sel != null ? DRAGONS[me.sel].tier : 0), async () => { await B.logout(); me = null; admin = false; noticeSeen = false; login(); }];
   const names = ['스토리 모드', '대전모드', '명예의 전당', '상점', '드래곤 도감', '끝내기'];
-  UI.menu.btn.forEach((r, i) => hs(p, r, names[i], acts[i]));
+  UI.menu.btn.forEach((r, i) => hs(p, r, names[i], acts[i])); hs(p, UI.menu.back, '로그인 화면으로', acts[5]);
   if (admin) { const a = el('button', 'adminbtn', '관리자'); a.onclick = adminPage; p.append(a); }
   show(s);
   if (!noticeSeen) { noticeSeen = true; B.getNotice().then(n => { if (n && n.on && String(n.text || '').trim() && cur === s) showNotice(n.text); }).catch(() => {}); }

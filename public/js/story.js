@@ -10,6 +10,7 @@ export const BUFFS = {
   heal: { n: '최대 체력 +1', d: '최대 체력이 1 늘고 하트를 한 칸 회복해요', c: '#5cc96a', ic: '+', max: 99 }
 };
 const UP = ['atk', 'spd', 'multi'];
+const ORBW = { atk: 1, spd: 1, multi: 2 }; // 강화 오브가 나올 비율: 탄수가 2배 더 잘 나와요
 
 const PAL = [
   { body: '#f2b632', acc: '#3a2a10', eye: '#2b1a05', eb: '#ff5a2a', grd: ['#79c957', '#6cbc4d'] },
@@ -909,7 +910,7 @@ export class Story extends Base {
   get full() { return UP.every(k => this.bf[k] >= BUFFS[k].max); } // 강화를 모두 끝냈는지
   // 강화 오브는 공격력·공속·탄수 중 하나로 정해져 나와요. 끝까지 올린 능력은(떠 있는 오브까지 세어) 더 나오지 않아요
   drop(x, y, k) {
-    let b; if (k === 'orb') { const ks = UP.filter(u => this.bf[u] + this.items.filter(i => i.k === 'orb' && i.b === u && !i.dead).length < BUFFS[u].max); if (ks.length) b = ks[Math.random() * ks.length | 0]; else k = 'gem'; }
+    let b; if (k === 'orb') { const ks = UP.filter(u => this.bf[u] + this.items.filter(i => i.k === 'orb' && i.b === u && !i.dead).length < BUFFS[u].max); if (ks.length) { let q = Math.random() * ks.reduce((m, u) => m + ORBW[u], 0); b = ks.find(u => (q -= ORBW[u]) < 0) || ks[0]; } else k = 'gem'; }
     this.items.push({ x, y, k, b, vy: -1.5, t: 0 });
   }
   // 체력 오브(최대 체력 +1, 한 칸 회복): 한 판에 딱 한 번. 보통 40% 지점에서, 체력이 60% 이하면 20% 지점부터 적이 떨어뜨려요
