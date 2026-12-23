@@ -39,14 +39,20 @@ export const SFX = {
 
 /* ---------- 파티클 ---------- */
 export class FX {
-  constructor() { this.p = []; }
+  constructor() { this.p = []; this.n = []; this.k = []; }
+  // 피해량 숫자: 아주 작게. 같은 적에게 연달아 들어가면 하나로 합쳐요
+  num(o, x, y, v, big) { const q = o.nm; if (q && q.l > 0 && q.ml - q.l < 7 && Math.abs(q.x0 - x) < 30) { q.v += v; q.b = q.b || big; return; } if (this.n.length > 45) this.n.shift(); this.n.push(o.nm = { x: x + rnd(-7, 7), x0: x, y: y + rnd(-4, 4), v, b: big, l: 34, ml: 34 }); }
+  // 부서진 돌 조각
+  rock(x, y, r, s, col) { if (this.k.length > 90) this.k.shift(); const a = rnd(-.5, Math.PI + .5), m = 5 + (Math.random() * 3 | 0), l = rnd(26, 46); this.k.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .5 - s * .25, a: rnd(0, TAU), va: rnd(-.3, .3), col, l, ml: l, pts: Array.from({ length: m }, (_, i) => [Math.cos(i / m * TAU) * r * rnd(.65, 1.1), Math.sin(i / m * TAU) * r * rnd(.65, 1.1)]) }); }
   part(x, y, c, n, s, l, r) { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(.3, 1) * s; this.p.push({ k: 0, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c, l: l * rnd(.6, 1), ml: l, r: r * rnd(.6, 1.2) }); } }
   ring(x, y, c, r1, l, w = 4) { this.p.push({ k: 1, x, y, c, r: 4, r1, l, ml: l, w, vx: 0, vy: 0 }); }
   line(x, y, x2, y2, c, l, w = 3) { this.p.push({ k: 2, x, y, x2, y2, c, l, ml: l, w, vx: 0, vy: 0 }); }
   glow(x, y, c, r, l) { this.p.push({ k: 3, x, y, c, r, l, ml: l, vx: 0, vy: 0 }); }
   bolt(x, y, x2, y2, c, l) { let px = x, py = y; for (let k = 1; k <= 6; k++) { const nx = k === 6 ? x2 : x + (x2 - x) * k / 6 + rnd(-18, 18), ny = k === 6 ? y2 : y + (y2 - y) * k / 6; this.line(px, py, nx, ny, c, l, 4); this.line(px, py, nx, ny, '#ffffff', l * .7, 1.5); px = nx; py = ny; } }
-  update() { for (const p of this.p) { p.x += p.vx; p.y += p.vy; p.vx *= .94; p.vy *= .94; p.l--; if (p.k === 1) p.r += (p.r1 - p.r) * .16; } this.p = this.p.filter(p => p.l > 0); if (this.p.length > 900) this.p.splice(0, this.p.length - 900); }
+  update() { for (const p of this.p) { p.x += p.vx; p.y += p.vy; p.vx *= .94; p.vy *= .94; p.l--; if (p.k === 1) p.r += (p.r1 - p.r) * .16; } this.p = this.p.filter(p => p.l > 0); if (this.p.length > 900) this.p.splice(0, this.p.length - 900);
+    for (const q of this.n) { q.l--; q.y -= q.l > 22 ? 1.1 : .35; } for (const q of this.k) { q.l--; q.x += q.vx; q.y += q.vy; q.vy += .24; q.a += q.va; } if (this.n.length) this.n = this.n.filter(q => q.l > 0); if (this.k.length) this.k = this.k.filter(q => q.l > 0); }
   draw(c) {
+    for (const q of this.k) { c.save(); c.globalAlpha = Math.min(1, q.l / q.ml * 2); c.translate(q.x, q.y); c.rotate(q.a); c.beginPath(); for (const [x, y] of q.pts) c.lineTo(x, y); c.closePath(); c.fillStyle = q.col; c.fill(); c.strokeStyle = 'rgba(12,8,28,.85)'; c.lineWidth = 1.6; c.stroke(); c.restore(); }
     c.globalCompositeOperation = 'lighter';
     for (const p of this.p) {
       const a = p.l / p.ml; c.globalAlpha = a;
@@ -56,6 +62,8 @@ export class FX {
       else { const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, p.c); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
     }
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    if (this.n.length) { c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 2.5; c.strokeStyle = 'rgba(10,8,30,.75)';
+      for (const q of this.n) { const t = Math.round(q.v).toLocaleString(); c.globalAlpha = Math.min(.92, q.l / 12); c.font = `${q.b ? 14 : 11.5}px ${FONT}`; c.strokeText(t, q.x, q.y); c.fillStyle = q.b ? '#ffd84a' : '#ffffff'; c.fillText(t, q.x, q.y); } c.globalAlpha = 1; }
   }
 }
 
@@ -268,7 +276,7 @@ export class Versus extends Base {
   // ---- 상대 상태 받기 (상대 좌표는 180도 돌려서 표시)
   onOpp(s) {
     if (!s) return; const O = this.op; O.seen = performance.now();
-    O.tx = W - s.x; O.ty = H - s.y; O.hp = s.hp; O.mhp = s.mhp || O.mhp; O.inv = s.inv || 0; O.g = s.g || 0; O.ammo = s.am; O.rl = s.rl;
+    O.tx = W - s.x; O.ty = H - s.y; if (s.hp < O.hp) this.fx.num(O, O.x, O.y - 34, O.hp - s.hp, O.hp - s.hp >= 25); O.hp = s.hp; O.mhp = s.mhp || O.mhp; O.inv = s.inv || 0; O.g = s.g || 0; O.ammo = s.am; O.rl = s.rl;
     for (const e of s.ev || []) { if (e.i <= this.seenEv) continue; this.seenEv = e.i;
       if (e.k === 'f') this.spawnVolley('opp', this.OD, W - e.x, H - e.y, e.s, (e.o || [0]).map(v => -v), 'e' + e.i);
       if (e.k === 's') castSpecials(this.OD.sp, 'opp', this, this.OD, mulberry(e.s), this.o.cutin); }
@@ -347,7 +355,7 @@ export class Versus extends Base {
 /* ---------- AI 연습 상대 ---------- */
 class Bot {
   constructor(g) { this.g = g; this.ammo = g.op.ammo = Math.round(90 / g.OD.w.r) + 2; this.mag = this.ammo; this.rl = 0; this.cd = 60; this.t = 0; this.gauge = 0; this.ox = rnd(0, 100); }
-  damage(a, opt) { const O = this.g.op; if (O.inv > 0 || this.g.state !== 'play') return; O.hp = Math.max(0, O.hp - a); if (opt && opt.slow) O.slow = Math.max(O.slow || 0, opt.slow * .6); if (O.hp <= 0) this.g.win(); }
+  damage(a, opt) { const O = this.g.op; if (O.inv > 0 || this.g.state !== 'play') return; O.hp = Math.max(0, O.hp - a); this.g.fx.num(O, O.x, O.y - 34, Math.max(1, a), a >= 25); if (opt && opt.slow) O.slow = Math.max(O.slow || 0, opt.slow * .6); if (O.hp <= 0) this.g.win(); }
   tick() {
     const g = this.g, O = g.op, M = g.me; this.t++; if (O.inv > 0) O.inv--; if (O.clone > 0) O.clone--; if (O.slow > 0) O.slow--;
     if (g.state !== 'play' && g.state !== 'count') return;

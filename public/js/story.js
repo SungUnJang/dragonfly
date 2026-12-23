@@ -327,6 +327,19 @@ function drawMoon(c, p, red, t, off = 0) {
 }
 // 진행도 p(0~1) → 달 위치와 크기. p = 1 이면 화면 위쪽을 가득 채워요
 function moonPos(p) { const r = 28 * Math.pow(MR / 28, p), b = 150 + (MB - 150) * p + 140 * Math.sin(Math.PI * p); return { x: W / 2, y: b - r, r }; }
+// 보스 체력 10%마다 깨져 나가는 자리 [x, 크기]
+const BITES = [[150, 20], [398, 23], [270, 17], [62, 25], [482, 26], [212, 24], [338, 27], [106, 22], [440, 30]];
+let moonCrk = null;
+// 금: 체력이 깎인 만큼 아래 가장자리에서 위로 뻗어 올라가며 속이 달아올라요
+function drawCracks(c, k, red, t, hit, sy) {
+  if (!moonCrk) { const rg = mulberry(1111), rr = (a, b) => a + (b - a) * rg(); moonCrk = []; for (let i = 0; i < 15; i++) { const x0 = 18 + (i * 211 % 505), mk = (x, y, a, n, st) => { const q = [[x, y]]; for (let j = 0; j < n; j++) { a += rr(-1.15, 1.15); a += (-Math.PI / 2 - a) * .3; const L = rr(6, 21); x += Math.cos(a) * L; y += Math.sin(a) * L * .85; q.push([x, y]); } moonCrk.push({ at: st, q, w: n / 9 }); return q; }; const at = .04 + i * .052, q = mk(x0, sy(x0), -Math.PI / 2 + rr(-.5, .5), 9 + (rg() * 4 | 0), at); for (const j of [3, 6]) mk(q[j][0], q[j][1], -Math.PI / 2 + (rg() < .5 ? -1 : 1) * rr(.7, 1.2), 4, at + .07 + j * .012); } }
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; const pul = .75 + .25 * Math.sin(t * .1), heat = clamp(k * 1.5 - .15, 0, 1);
+  for (const w of moonCrk) { const f = clamp((k - w.at) * 5, 0, 1); if (f <= 0) continue; const N = f * (w.q.length - 1); c.beginPath(); c.moveTo(w.q[0][0], w.q[0][1]); for (let i = 1; i <= Math.ceil(N); i++) { const u = Math.min(1, N - i + 1), a = w.q[i - 1], b = w.q[i]; c.lineTo(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u); }
+    const W0 = (1.8 + k * 2.2) * (.45 + w.w * .55); c.strokeStyle = red ? 'rgba(40,2,8,.8)' : 'rgba(30,32,62,.85)'; c.lineWidth = W0 + 1.2; c.stroke(); // 처음엔 검은 금, 점점 용암처럼 달아올라요
+    if (heat > 0) { for (const [lw, col] of [[W0 * 3.6, `rgba(255,90,20,${(.3 * pul + (hit ? .2 : 0)) * heat})`], [W0 * 1.25, `rgba(255,${hit ? 170 : 112},30,${heat})`], [W0 * .5, `rgba(255,236,170,${heat * (hit ? 1 : pul)})`]]) { c.strokeStyle = col; c.lineWidth = lw; c.stroke(); } } }
+  BITES.forEach(([x, r], i) => { if (k * 10 < i + 1) return; const y = sy(x) + 5, rg = mulberry(500 + i), n = 9; const pt = []; for (let j = 0; j <= n; j++) { const a = Math.PI + j / n * Math.PI, q = r * (.75 + .45 * rg()); const px = x + Math.cos(a) * q * 1.3; pt.push([px, j % n ? y + Math.sin(a) * q : sy(px) + 1]); } c.beginPath(); for (const q of pt) c.lineTo(q[0], q[1]); const e = pt[n][0], b0 = pt[0][0]; c.lineTo(e, sy(e) + 5); c.lineTo(x, sy(x) + 5); c.lineTo(b0, sy(b0) + 5); c.closePath(); c.fillStyle = red ? '#1c0a1c' : '#0d1128'; c.fill(); c.beginPath(); for (const q of pt) c.lineTo(q[0], q[1]); c.strokeStyle = `rgba(255,130,50,${.35 + .35 * pul})`; c.lineWidth = 5; c.stroke(); c.strokeStyle = hit ? '#fff4c8' : '#ffc27a'; c.lineWidth = 1.8; c.stroke(); });
+  c.restore();
+}
 // 달의 눈: 평소에는 감고 있다가 일식이 되면 떠요
 function moonEye(c, x, y, op, ax, ay, t) {
   const w = 92, h = 34 * op; c.save(); c.translate(x, y); if (op > .05) glow(c, 0, 0, 150, '#ff3b20', .5 * op);
@@ -431,7 +444,7 @@ export class Story extends Base {
   // ---- 필살기용 world 인터페이스
   pos() { return this.pl; }
   targets() { return this.E.filter(e => !e.dead && (e.y > -30 || e.moon)); }
-  hurt(o, x, y, r, amt, once, opt) { for (const e of this.E) { if (e.dead || (once && once.has(e))) continue; if ((e.x - x) ** 2 + (e.y - y) ** 2 < (r + e.r) ** 2) { if (once) once.add(e); if (opt && opt.slow) e.slow = opt.slow; this.hitE(e, amt); } } }
+  hurt(o, x, y, r, amt, once, opt) { for (const e of this.E) { if (e.dead || (once && once.has(e))) continue; if ((e.x - x) ** 2 + (e.y - y) ** 2 < (r + e.r) ** 2) { if (once) once.add(e); if (opt && opt.slow) e.slow = opt.slow; this.hitE(e, amt, x, y); } } }
   clearB(o, fn) { this.eb = this.eb.filter(b => !fn(b)); }
   freeze(o, f) { this.frozen = f; }
   pull(o, x, y, R, s) { for (const e of this.E) { if (e.boss || e.big) continue; const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy); if (d < R * 1.8 && d > 4) { e.x += dx / d * s; e.y += dy / d * s; } } }
@@ -593,15 +606,17 @@ export class Story extends Base {
     if (e.clash >= 92) { e.clash = 0; e.en = EFUL + 225; this.shake = 26; this.flash = 12; SFX.boom(true); for (const o of [-120, 0, 120]) { const x = clamp(P.x + o, 40, W - 40), y = this.sy(x) - 30; this.fx.part(x, y, '#ffe27a', 34, 9, 46, 6); this.fx.ring(x, y, '#fff3c0', 150, 28, 9); } this.pop = { t: '레이저를 되받아쳤어요!', c: '#ffe27a', l: 90 }; this.hitE(e, e.mhp * .05); }
   }
   upBossMoon(e, f) {
+    e.kick = (e.kick || 0) * .84; if (e.bk >= 7 && this.T % 7 === 0) { const x = rnd(20, W - 20); this.fx.part(x, this.sy(x) - rnd(4, 50), '#ff8a3a', 2, 1.6, 34, 3); } // 많이 다치면 틈에서 불티가 새어 나와요
     const m = moonPos(this.mp); e.x = m.x; e.y = m.y + this.moff; e.r = m.r; if (this.moff < 0) return;
     const P = this.pl, es = this.es, hpr = e.hp / e.mhp, ph = hpr < .3 ? 3 : hpr < .65 ? 2 : 1, at = x => Math.atan2(P.y - this.sy(x), P.x - x), shot = (x, a, s, o) => this.eshot(x, this.sy(x) + 6, a, s, o);
-    if (ph !== e.phase) { if (e.phase) { this.banner = { t: '', s: ph === 3 ? '달이 갈라지기 시작해요!' : '셀레노스가 분노했어요!', l: 100 }; this.shake = 16; SFX.tone(100, .8, 'sawtooth', .06, 50); } e.phase = ph; }
+    if (ph !== e.phase) { if (e.phase) { this.banner = { t: '', s: ph === 3 ? '달이 부서지고 있어요!' : '셀레노스가 분노했어요!', l: 100 }; this.shake = 16; SFX.tone(100, .8, 'sawtooth', .06, 50); } e.phase = ph; }
     // 일식: 10초에 걸쳐 서서히 차오름(그동안 평소 공격) → 좁은 레이저 난사 + 화난 토끼 돌격 → 화면을 덮는 레이저 1번(필살기로 맞받아치기, 맞으면 즉사) → 숨 고르기
     if (e.es === 0) { if ((e.et -= f) <= 0) { e.es = 1; e.eT = 0; this.banner = { t: '', s: '일식이 차오르기 시작해요', l: 120 }; SFX.tone(140, 2, 'sine', .07, 90); } }
     else if (e.es === 1) { e.eT += f; if (Math.floor(e.eT / 120) !== Math.floor((e.eT - f) / 120)) SFX.tone(150 + e.eT * .25, .5, 'sine', .05, 190 + e.eT * .3); if (e.eT >= ECF) { e.es = 2; e.eT = 0; e.en = 0; e.clash = 0; this.shake = 18; this.flash = 6; this.banner = { t: '일식', s: '', l: 60 }; SFX.boom(true); } if (e.eT > ECF - 120 || e.es === 2) return; }
     else if (e.es === 2) {
       if (e.clash > 0) return this.upClash(e);
-      const n = e.en = (e.en || 0) + 1, gap = [26, 23, 20][ph - 1], wn = [42, 39, 36][ph - 1], al = () => { SFX.tone(880, .16, 'square', .04, 880); this.later(16, () => SFX.tone(660, .16, 'square', .04, 660)); };
+      const n = e.en = (e.en || 0) + 1, gap = [26, 23, 20][ph - 1], wn = 48, // 경고 0.8초 뒤 발사
+         al = () => { SFX.tone(880, .16, 'square', .04, 880); this.later(16, () => SFX.tone(660, .16, 'square', .04, 660)); };
       const lz = (x, w = 100, dl = 0, act = 15) => this.later(1 + dl, () => { if (this.boss !== e || e.dead) return; this.hz.push({ k: 'mlz', qk: 1, x: clamp(x, w / 2, W - w / 2), w, t: 0, warn: wn, act }); SFX.tone(980, .05, 'square', .025, 980); });
       if (n === 1) { e.sd = Math.random() < .5; al(); }
       if ((n > 12 && n < 150 || n > 365 && n < 490) && n % gap === 0) { lz(P.x, 92, 0, 11); if (ph >= 2 && n % (gap * 2) === 0) lz(P.x + (P.x < W / 2 ? 1 : -1) * 230, 80, 0, 11); } // 지금 있는 자리를 계속 노려요
@@ -868,10 +883,19 @@ export class Story extends Base {
     }
   }
   inBar(z, x, y, pad) { if (Math.abs(y - z.y) > z.h / 2 + pad) return false; for (const g of z.gaps) if (Math.abs(x - g.x) < g.w / 2 - pad) return false; return true; }
-  hitE(e, d) { if (e.dead) return;
+  hitE(e, d, hx, hy) { if (e.dead) return; const d0 = d;
     if (e.sleep !== undefined && e.fin) d *= e.sleep > 0 ? 1.6 : .4; // 테라토스: 깨어 있으면 단단하고, 잠들면 약점이 드러나요
     if (this.au && e.boss && e.q === this.col) d *= 2; // 보스와 같은 색이면 피해 2배
-    if (e.boss && e.y < 170 && !e.moon) d *= .3; e.hp -= d; e.fl = 4; if (e.hp <= 0) this.killE(e); }
+    if (e.boss && e.y < 170 && !e.moon) d *= .3; e.hp -= d; e.fl = 4;
+    const nx = e.moon ? clamp(hx === undefined ? rnd(60, W - 60) : hx, 14, W - 14) : e.x + clamp((hx === undefined ? e.x : hx) - e.x, -e.r, e.r) * .6, ny = e.moon ? this.sy(nx) - 14 : e.y - Math.min(e.r, 60) * .7;
+    if (ny > -10) this.fx.num(e, clamp(nx + (e.moon ? rnd(-18, 18) : 0), 16, W - 16), Math.max(58, ny + (e.moon ? rnd(-12, 4) : 0)), Math.max(.5, d * 10), d > d0 * 1.3 || d > this.gun.dmg * 4); // 드래곤 공격력 표기와 같은 단위
+    if (e.moon) this.moonHit(e, nx); if (e.hp <= 0) this.killE(e); }
+  // 달 타격감: 피가 깎일수록 불꽃·돌 조각·밀림이 커지고, 10%마다 달 가장자리가 깨져 나가요
+  moonHit(e, x) {
+    const k = clamp(1 - e.hp / e.mhp, 0, 1), y = this.sy(x), red = this.ec > .5, col = red ? ['#8a2a22', '#b8483a', '#5a1620'] : ['#aab3d2', '#8790b4', '#6b7398'], rc = () => col[Math.random() * 3 | 0]; e.kick = Math.min(3 + k * 9, (e.kick || 0) + 1 + k * 3.5);
+    if (!(this.T - e.lh < 5)) { e.lh = this.T; this.fx.part(x, y - 4, k > .35 ? '#ffb05a' : '#e6ecff', 2 + (k * 7 | 0), 2.5 + k * 4, 14 + k * 12, 2 + k * 2.5); this.fx.glow(x, y - 8, k > .35 ? '#ffcf8a' : '#dfe8ff', 20 + k * 44, 7); if (k > .25) this.fx.ring(x, y - 4, '#ffe9c0', 16 + k * 34, 12, 2 + k * 2); if (Math.random() < .2 + k * .7) this.fx.rock(x, y - 4, 2.5 + k * 5, 2.5 + k * 2.5, rc()); SFX.noise(.06 + k * .07, .018 + k * .035, 1900 - k * 1300); }
+    const n = Math.min(9, Math.floor(k * 10)); if (n > (e.bk || 0)) { e.bk = n; const [bx] = BITES[n - 1], by = this.sy(bx) - 8; e.kick = 14; this.shake = Math.max(this.shake, 8 + n); this.flash = Math.max(this.flash, 3); SFX.boom(true); for (let i = 0; i < 12 + n; i++) this.fx.rock(bx + rnd(-34, 34), by + rnd(-14, 6), rnd(4, 9 + n * .6), rnd(3, 7), rc()); this.fx.part(bx, by, '#ffb05a', 26 + n * 2, 7, 40, 5); this.fx.ring(bx, by, '#ffe9c0', 110 + n * 8, 26, 7); this.fx.glow(bx, by, '#ffd08a', 130, 14); }
+  }
   killE(e) {
     if (e.moon) { e.x = W / 2; e.y = 170; e.r = 90; for (let i = 0; i < 9; i++) this.later(i * 7, () => { const x = rnd(30, W - 30), y = rnd(60, 215); this.fx.part(x, y, i % 2 ? '#ffb45a' : '#ffffff', 26, 7, 44, 6); this.fx.ring(x, y, '#ffe9a8', 110, 24, 7); SFX.boom(true); }); }
     e.dead = 1; const big = e.boss || e.type === 'tank'; this.score += Math.round(e.sc * (1 + this.g * .04)); this.gauge = Math.min(100, this.gauge + e.g); if (!e.rock) this.kills++;
@@ -956,7 +980,7 @@ export class Story extends Base {
       for (const e of this.E) {
         if (e.dead || (b.hit && b.hit.has(e))) continue;
         if ((b.x - e.x) ** 2 + (b.y - e.y) ** 2 < (b.r + e.r) ** 2) {
-          this.hitE(e, b.d); if (b.sl) e.slow = b.sl; if (b.ch) this.chain(e, b.ch, b.d);
+          this.hitE(e, b.d, b.x, b.y); if (b.sl) e.slow = b.sl; if (b.ch) this.chain(e, b.ch, b.d);
           if (b.ex) { this.hurt('me', b.x, b.y, b.ex, b.d * .6, new Set([e])); this.fx.part(b.x, b.y, b.c1, 10, 3, 18, 3); this.fx.glow(b.x, b.y, b.c1, b.ex, 10); }
           else if (!b.fl) this.fx.part(b.x, b.y, '#fff', 2, 2, 10, 2);
           if (b.pr > 0) { (b.hit || (b.hit = new Set())).add(e); b.pr--; } else { b.li = 0; break; }
@@ -1143,10 +1167,11 @@ export class Story extends Base {
       if (this.ma > .01) { c.save(); c.globalAlpha = this.ma; const cv = moonTex('disc').cv, m = moonPos(this.mp); glow(c, m.x, m.y, m.r * 2, '#cfe0ff', .35 * this.ma); c.globalAlpha = this.ma; c.drawImage(cv, m.x - m.r * 500 / 490, m.y - m.r * 500 / 490, m.r * 1000 / 490, m.r * 1000 / 490); c.restore(); }
       return;
     }
-    const b = this.boss, m = drawMoon(c, this.mp, this.ec, this.T, this.moff);
+    const b = this.boss, kk = b ? b.kick || 0 : 0, m = drawMoon(c, this.mp, this.ec, this.T, this.moff - kk);
     if (b) {
       if (b.es === 1) { const k = b.eT / ECF; if (k > .5) { c.strokeStyle = `rgba(255,140,60,${(k - .5) * 1.4})`; c.lineWidth = 3 + 9 * (k - .5); c.beginPath(); c.arc(m.x, m.y, m.r + 3, 0, TAU); c.stroke(); } c.save(); c.beginPath(); c.arc(m.x, m.y, m.r, 0, TAU); c.clip(); c.fillStyle = 'rgba(18,2,10,.6)'; c.beginPath(); c.arc(m.x - 700 * (1 - k), m.y - 90 * (1 - k), m.r + 4, 0, TAU); c.fill(); c.restore(); } // 해를 가린 그림자가 달을 덮어 와요
-      const a = Math.atan2(this.pl.y - 160, this.pl.x - W / 2); moonEye(c, W / 2, 165 + this.moff, clamp((this.ec - .5) * 2, 0, 1), Math.cos(a), Math.sin(a), this.T);
+      if (b.hp < b.mhp) { c.save(); c.translate(0, this.moff - kk); const o = this.moff; drawCracks(c, 1 - b.hp / b.mhp, this.ec > .5, this.T, b.fl > 0 && this.T % 8 < 3, x => this.sy(x) - o); c.restore(); }
+      const a = Math.atan2(this.pl.y - 160, this.pl.x - W / 2); moonEye(c, W / 2, 165 + this.moff - kk, clamp((this.ec - .5) * 2, 0, 1), Math.cos(a), Math.sin(a), this.T);
       if (b.fl > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 6; c.beginPath(); c.arc(m.x, m.y, m.r - 3, 0, TAU); c.stroke(); c.restore(); }
     }
     if (b && b.es === 1) { const k = b.eT / ECF, x0 = W / 2 - 80; c.fillStyle = '#000a'; c.fillRect(x0 - 2, 120, 164, 9); c.fillStyle = '#ff6a3a'; c.fillRect(x0, 122, 160 * k, 5); c.font = `14px ${FONT}`; c.textAlign = 'right'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000a'; c.strokeText('일식', x0 - 8, 125); c.fillStyle = '#ffd8b0'; c.fillText('일식', x0 - 8, 125); }
