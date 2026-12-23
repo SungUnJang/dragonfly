@@ -71,7 +71,7 @@ function crackCv() {
 
 const perp = (px, py, x, y, a) => Math.abs((px - x) * Math.sin(a) - (py - y) * Math.cos(a));
 const ORDER = { 1: ['flame', 'tail', 'dive', 'burst', 'tail', 'flame', 'dive'], 2: ['orbit', 'arms', 'debris', 'inhale', 'arms', 'orbit', 'debris'], 3: ['lasers', 'claw', 'rain', 'spiral', 'lasers', 'roar', 'claw'] };
-const DUR = { flame: 240, tail: 280, dive: 250, burst: 210, orbit: 260, arms: 320, debris: 260, inhale: 250, lasers: 250, claw: 270, rain: 260, spiral: 230, roar: 220 };
+const DUR = { flame: 240, tail: 280, dive: 250, burst: 210, orbit: 260, arms: 320, debris: 260, inhale: 240, lasers: 250, claw: 270, rain: 260, spiral: 230, roar: 220 };
 
 export const FINAL = {
   finInit() {
@@ -97,8 +97,8 @@ export const FINAL = {
       else for (let q = 0; q < 3; q++) for (const x of q % 2 ? [162, 378] : [54, 270, 486]) this.qlz(x, 92, q * 34);
     }
     const h = this.hole; if (h) { h.t++; h.r += (h.tr - h.r) * .05;
-      if (this.alive && h.pull) { const dx = h.x - P.x, dy = h.y - P.y, d = Math.hypot(dx, dy) || 1; if (d < 460) { const f = h.pull * (.55 + .75 * (1 - d / 460)); P.x += dx / d * f; P.y += dy / d * f; }
-        if (d < h.r + 16 && !(P.inv > 0)) { this.hurtMe(); P.x -= dx / d * 70; P.y -= dy / d * 70; this.pop = { t: '빨려 들었어요!', c: '#ffb35a', l: 60 }; } }
+      if (this.alive && h.on) { const dx = h.x - P.x, dy = h.y - P.y, d = Math.hypot(dx, dy) || 1; // 드래곤은 끌려가지 않고, 블랙홀에 직접 닿을 때만 다쳐요
+        if (d < h.r + 12 && !(P.inv > 0)) { this.hurtMe(); P.x -= dx / d * 70; P.y -= dy / d * 70; } }
       if (this.T % 2 === 0) { const a = rnd(0, TAU), q = h.r * rnd(3.2, 5.5); this.fx.p.push({ k: 0, x: h.x + Math.cos(a) * q, y: h.y + Math.sin(a) * q, vx: -Math.cos(a) * q * .055 - Math.sin(a) * 2.4, vy: -Math.sin(a) * q * .055 + Math.cos(a) * 2.4, c: Math.random() < .5 ? '#ffb35a' : '#b48aff', l: 26, ml: 26, r: 2.6 }); } }
     if (this.fin) this.finAct();
   },
@@ -118,14 +118,14 @@ export const FINAL = {
   wipe(col = '#fff') { for (const b of this.eb) this.fx.part(b.x, b.y, col, 1, 2, 18, 2.5); this.eb = []; this.hz = []; },
   nextPhase(e) {
     e.phase++; e.pat = null; e.k = 0; e.pi = 0; e.gapT = 30; e.hide = 0; e.dash = null; this.wipe(); this.shake = 22; this.flash = 8; SFX.boom(true); SFX.tone(70, 1.6, 'sawtooth', .08, 40);
-    if (e.phase === 2) { e.tr = 150; this.hole = { x: W / 2, y: 470, r: 0, tr: 46, t: 0, pull: 0 }; this.banner = { t: '', s: '아포칼리온이 블랙홀을 열었어요!', l: 130 }; }
-    else { e.tr = 290; e.x0 = e.x; e.y0 = e.y; if (this.hole) { this.hole.pull = 0; this.hole.tr = 74; } this.banner = { t: '', s: '별빛이 모두 사라져요…', l: 130 }; }
+    if (e.phase === 2) { e.tr = 150; this.hole = { x: W / 2, y: 470, r: 0, tr: 46, t: 0, on: 0 }; this.banner = { t: '', s: '아포칼리온이 블랙홀을 열었어요!', l: 130 }; }
+    else { e.tr = 290; e.x0 = e.x; e.y0 = e.y; if (this.hole) { this.hole.on = 0; this.hole.tr = 74; } this.banner = { t: '', s: '별빛이 모두 사라져요…', l: 130 }; }
   },
   upApoc(e, f) {
     const P = this.pl; if (this.fin) return; e.rot += ((e.rotT || 0) - e.rot) * .12;
     if (e.tr > 0) { e.tr -= f;
       if (e.phase === 1) { e.born = Math.min(1, e.born + .009); e.y += (205 - e.y) * .02; }
-      else if (e.phase === 2) { e.x += (W / 2 - e.x) * .05; e.y += (178 - e.y) * .05; if (e.tr <= 0 && this.hole) this.hole.pull = .85; }
+      else if (e.phase === 2) { e.x += (W / 2 - e.x) * .05; e.y += (178 - e.y) * .05; if (e.tr <= 0 && this.hole) this.hole.on = 1; }
       else if (e.tr > 170) { const k = clamp((290 - e.tr) / 110, 0, 1), h = this.hole || { x: W / 2, y: 470 }; e.suck = k * k; e.x = e.x0 + (h.x - e.x0) * e.suck; e.y = e.y0 + (h.y - e.y0) * e.suck; e.rotT = k * 5; }
       else { if (this.hole) { this.hole = null; this.flash = 16; this.shake = 26; SFX.boom(true); for (const c of ['#ffffff', '#ffb35a', '#b48aff']) this.fx.ring(W / 2, 470, c, rnd(260, 420), 40, 10); this.fx.part(W / 2, 470, '#ffd9a0', 60, 11, 50, 5); }
         if (!e.wide) { e.wide = 1; e.x = W / 2; e.y = -10; e.r = 270; SFX.tone(50, 2, 'sawtooth', .1, 34); } e.head = Math.min(1, (e.head || 0) + .0085); if (e.tr < 90 && e.tr > 88) { this.shake = 24; this.banner = { t: '', s: '종말이 눈을 떴어요', l: 100 }; } }
@@ -156,11 +156,12 @@ export const FINAL = {
   p_burst(e, k, on, a, es, pg, f) { this.sway(e, f); if (on(10, 50, 4)) { const n = 18 + (pg * 5 | 0), o = rnd(0, TAU), v = Math.random() < .5 ? .008 : -.008; for (let i = 0; i < n; i++) this.eshot(e.x, e.y, o + i / n * TAU, es * .78, { r: 7, av: v }); this.fx.ring(e.x, e.y, '#b48aff', 150, 24, 7); SFX.tone(210, .3, 'triangle', .05, 420); } if (on(34, 50, 3)) for (const o of [-.14, .14]) this.eshot(e.x, e.y + 60, a + o, es * 1.2, { r: 6 }); },
   // 2단계 블랙홀
   hover(e, f) { const x = W / 2 + Math.sin(e.t * .012) * 135; e.x += (x - e.x) * .05 * f; e.y += (176 + Math.sin(e.t * .02) * 10 - e.y) * .06 * f; },
-  p_orbit(e, k, on, a, es, pg, f) { this.hover(e, f); if (on(8, 38 - pg * 6 | 0, 6)) { const n = 11, o = rnd(0, TAU); for (let i = 0; i < n; i++) this.eshot(e.x, e.y, o + i / n * TAU, es * .66, { r: 7, c: '#c48aff', gv: 1, lf: 300 }); SFX.tone(300, .2, 'triangle', .04, 180); } if (on(30, 60, 4)) this.eshot(e.x, e.y + 60, a, es * 1.1, { r: 6 }); },
-  p_debris(e, k, on, a, es, pg, f) { this.hover(e, f); if (on(6, 17 - pg * 4 | 0, 14)) { const h = this.hole, s = Math.random(), x = s < .36 ? -14 : s < .72 ? W + 14 : rnd(30, W - 30), y = s < .72 ? rnd(260, 860) : H - 52; this.hz.push({ k: 'dw', x, y: s < .72 ? y : H + 14, a: Math.atan2(h.y - y, h.x - x), t: 0, warn: 42, sp: es * .62 }); } if (on(50, 66, 3)) for (const o of [-.16, .16]) this.eshot(e.x, e.y + 60, a + o, es, { r: 6 }); },
+  p_orbit(e, k, on, a, es, pg, f) { this.hover(e, f); if (on(8, 46 - pg * 6 | 0, 5)) { if (k < 12) e.oa = rnd(0, TAU); e.oa += .75 * e.s; for (let i = 0; i < 3; i++) for (const q of [-.15, 0, .15]) this.eshot(e.x, e.y, e.oa + i * TAU / 3 + q, es * .62, { r: 7, c: '#c48aff', gv: 1, lf: 205 }); SFX.tone(300, .2, 'triangle', .04, 180); } if (on(30, 60, 4)) this.eshot(e.x, e.y + 60, a, es * 1.1, { r: 6 }); },
+  p_debris(e, k, on, a, es, pg, f) { this.hover(e, f); if (on(6, 23 - pg * 4 | 0, 10)) { const h = this.hole, P = this.pl; let s, x, y, q = 0; do { s = Math.random(); x = s < .36 ? -14 : s < .72 ? W + 14 : rnd(30, W - 30); y = s < .72 ? rnd(260, 860) : H - 52; } while (++q < 14 && Math.floor(k / 20) % 4 && perp(P.x, P.y, x, y, Math.atan2(h.y - y, h.x - x)) < 82); this.hz.push({ k: 'dw', x, y: s < .72 ? y : H + 14, a: Math.atan2(h.y - y, h.x - x), t: 0, warn: 42, sp: es * .62 }); } if (on(50, 66, 3)) for (const o of [-.16, .16]) this.eshot(e.x, e.y + 60, a + o, es, { r: 6 }); },
   p_arms(e, k, on, a, es, pg, f) { this.hover(e, f); const h = this.hole, P = this.pl; if (on(2, 9999, 1)) { const pa = Math.atan2(P.y - h.y, P.x - h.x); this.hz.push({ k: 'arm', x: h.x, y: h.y, a: pa - e.s * (PI / 3), n: 3, w: e.s * (.0042 + pg * .0008), t: 0, warn: 60, act: 210 }); SFX.tone(180, .9, 'sawtooth', .05, 520); } if (on(90, 74, 3)) this.eshot(e.x, e.y + 60, a, es * .9, { r: 7 }); },
-  p_inhale(e, k, on, a, es, pg, f) { this.hover(e, f); const h = this.hole, P = this.pl; if (on(1, 9999, 1)) { h.pull = 2.3; h.tr = 60; SFX.tone(90, 1.6, 'sine', .09, 300); } if (k > 1 && k < 100 && this.T % 2 === 0) { const s = rnd(0, TAU); this.fx.p.push({ k: 0, x: h.x + Math.cos(s) * 420, y: h.y + Math.sin(s) * 420, vx: -Math.cos(s) * 17, vy: -Math.sin(s) * 17, c: '#ffd9a0', l: 30, ml: 30, r: 3 }); }
-    if (on(100, 9999, 1)) { h.pull = 0; h.tr = 46; this.shake = 18; SFX.boom(true); this.fx.ring(h.x, h.y, '#ffb35a', 420, 36, 12); } if (on(100, 26, 3 + (pg > .5 ? 1 : 0))) { const n = 26, pa = Math.atan2(P.y - h.y, P.x - h.x) + rnd(-.45, .45); for (let i = 0; i < n; i++) { const q = i / n * TAU, d = Math.abs(Math.atan2(Math.sin(q - pa), Math.cos(q - pa))); if (d > .3) this.eshot(h.x, h.y, q, es * .8, { r: 7, c: '#ffb35a' }); } } if (on(200, 9999, 1)) h.pull = .85; },
+  p_inhale(e, k, on, a, es, pg, f) { this.hover(e, f); const h = this.hole, P = this.pl; if (on(1, 9999, 1)) { h.tr = 60; e.ga = null; SFX.tone(90, 1.6, 'sine', .09, 300); } if (k > 1 && k < 100 && this.T % 2 === 0) { const s = rnd(0, TAU); this.fx.p.push({ k: 0, x: h.x + Math.cos(s) * 420, y: h.y + Math.sin(s) * 420, vx: -Math.cos(s) * 17, vy: -Math.sin(s) * 17, c: '#ffd9a0', l: 30, ml: 30, r: 3 }); }
+    if (on(100, 9999, 1)) { h.tr = 46; this.shake = 18; SFX.boom(true); this.fx.ring(h.x, h.y, '#ffb35a', 420, 36, 12); } if (on(100, 34, 3 + (pg > .5 ? 1 : 0))) { const n = 20, pa = e.ga = e.ga === null ? Math.atan2(P.y - h.y, P.x - h.x) + rnd(-.3, .3) : clamp(e.ga + rnd(-.34, .34), .5, PI - .5); // 틈은 조금씩만 옮겨 가요
+      for (let i = 0; i < n; i++) { const q = i / n * TAU, d = Math.abs(Math.atan2(Math.sin(q - pa), Math.cos(q - pa))); if (d > .36) this.eshot(h.x, h.y, q, es * .76, { r: 7, c: '#ffb35a' }); } } },
   // 3단계 종말
   p_lasers(e, k, on, a, es, pg) { const st = 32 - (pg * 8 | 0); if (on(6, st, Math.floor(170 / st))) { this.qlz(this.pl.x, 92, 0, 12); if (pg > .4 && Math.floor((k - 6) / st) % 2) this.qlz(this.pl.x + (this.pl.x < W / 2 ? 1 : -1) * 230, 80, 0, 12); } if (on(40, 70, 3)) { const m = this.mouth(e); this.eshot(m.x, m.y, Math.atan2(this.pl.y - m.y, this.pl.x - m.x), es * .9, { r: 7 }); } },
   p_rain(e, k, on, a, es, pg) { if (on(4, 52 - (pg * 8 | 0), 5)) { if (e.gx === undefined) e.gx = W / 2; e.gx = clamp(e.gx + rnd(-165, 165), 84, W - 84); for (let i = 0; i < 15; i++) { const x = 12 + i * 37; if (Math.abs(x - e.gx) > 64) this.eshot(x, 236 - Math.abs(i - 7) * 5, PI / 2, es * .74, { r: 7 }); } SFX.tone(420, .15, 'triangle', .035, 240); } if (on(70, 80, 2)) { const m = this.mouth(e); for (const o of [-.2, .2]) this.eshot(m.x, m.y, Math.atan2(this.pl.y - m.y, this.pl.x - m.x) + o, es * 1.05, { r: 6 }); } },
@@ -228,10 +229,10 @@ export const FINAL = {
 
   /* ---- 마지막 일격 ---- */
   finGather(e) { // 은하를 통째로 삼키려 해요. 필살기를 누르면 동료들이 날아와요
-    this.wipe('#ff8a3a'); for (const q of this.E) if (!q.boss) q.dead = 1; this.fin = { st: 'gather', t: 0 }; this.gauge = 100; this.hole = { x: W / 2, y: 392, r: 2, tr: 30, t: 0, pull: .5 }; this.shake = 26; this.flash = 12; e.pat = null; e.off = 0; e.dirT = 0; this.sx = [];
+    this.wipe('#ff8a3a'); for (const q of this.E) if (!q.boss) q.dead = 1; this.fin = { st: 'gather', t: 0 }; this.gauge = 100; this.hole = { x: W / 2, y: 392, r: 2, tr: 30, t: 0, on: 0 }; this.shake = 26; this.flash = 12; e.pat = null; e.off = 0; e.dirT = 0; this.sx = [];
     this.banner = { t: '', s: '은하가 사라지고 있어요! 마지막 힘을 모으세요', l: 170 }; SFX.boom(true); SFX.tone(60, 3, 'sawtooth', .09, 30);
   },
-  finSpecial() { const F = this.fin; if (!F || F.st !== 'gather') return; F.st = 'strike'; F.t = 0; this.gauge = 0; this.wipe(); this.pl.inv = 9999; this.hole.pull = 0; if (this.o.cutin) this.o.cutin(this.D, 'me'); SFX.sp(); this.flash = 12; F.px = this.pl.x; F.py = this.pl.y; },
+  finSpecial() { const F = this.fin; if (!F || F.st !== 'gather') return; F.st = 'strike'; F.t = 0; this.gauge = 0; this.wipe(); this.pl.inv = 9999; if (this.o.cutin) this.o.cutin(this.D, 'me'); SFX.sp(); this.flash = 12; F.px = this.pl.x; F.py = this.pl.y; },
   finAct() {
     const F = this.fin, P = this.pl, e = this.boss; if (!this.alive && F.st === 'gather') return; const t = ++F.t;
     if (F.st === 'gather') { this.gauge = 100; this.hole.tr = 30 + t * .15; if (t % 60 === 0) { SFX.tone(t > 480 ? 880 : 520, .14, 'square', .045, t > 480 ? 880 : 520); this.shake = Math.max(this.shake, 6 + t * .012); }

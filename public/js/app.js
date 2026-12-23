@@ -154,16 +154,18 @@ function stageSelect() {
 /* ---------- 챌린저스 모드 (8~12스테이지): 모든 드래곤 + 모든 스테이지 정복한 유저만 ---------- */
 const chalOK = () => admin || (DRAGONS.every(d => owned(d.id)) && [0, 1, 2, 3, 4, 5].every(i => bestR(i) >= ROUNDS)); // 1~6스테이지 정복 (스테이지가 늘어나도 고정)
 const chBest = S => admin ? chR(CHAL[S - 8]) : (me.chal || {})[S] || 0;
+// 12스테이지는 8~11스테이지를 모두 정복해야 열려요
+const chLock = i => i === 4 && !CHAL.slice(0, 4).every(c => chBest(c.s) >= chR(c));
 function chalSelect() {
   const U = UI.chal, s = scr('picscr'), p = pic(U.img, U.w, U.h); s.append(p);
   hs(p, U.back, '뒤로', stageSelect);
   U.ban.forEach((r, i) => {
     const st = CHAL[i], b = chBest(st.s);
-    if (!st.ready) {
-      const [x0, y0, x1, y1] = r, cw = x1 - x0, ch = y1 - y0, lk = place(p, r, el('div', 'locked ban', `<div class="lk"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>준비 중이에요</span></div>`));
+    if (!st.ready || chLock(i)) {
+      const [x0, y0, x1, y1] = r, cw = x1 - x0, ch = y1 - y0, lk = place(p, r, el('div', 'locked ban', `<div class="lk"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>${st.ready ? '8~11스테이지를 모두 깨면 열려요' : '준비 중이에요'}</span></div>`));
       lk.style.backgroundImage = `url(assets/ui/${U.img}.webp)`; lk.style.backgroundSize = `${U.w / cw * 100}% ${U.h / ch * 100}%`; lk.style.backgroundPosition = `${x0 / (U.w - cw) * 100}% ${y0 / (U.h - ch) * 100}%`;
     } else place(p, [r[2] - 250, r[1] + 22, r[2] - 26, r[1] + 70], el('div', 'banbadge chal' + (b >= chR(st) ? ' done' : ''), b >= chR(st) ? '정복 완료' : b ? `최고 ${st.s}-${b}` : '도전 전'));
-    hs(p, r, `${st.s}스테이지 ${st.n}`, () => st.ready ? chalModal(i) : toast(`${st.s}스테이지 ${st.n} · 준비 중이에요.`));
+    hs(p, r, `${st.s}스테이지 ${st.n}`, () => chLock(i) ? toast(`8~11스테이지를 모두 깨야 열려요. 남은 스테이지: ${CHAL.slice(0, 4).filter(c => chBest(c.s) < chR(c)).map(c => c.s).join(', ')}`) : st.ready ? chalModal(i) : toast(`${st.s}스테이지 ${st.n} · 준비 중이에요.`));
   });
   show(s);
 }
