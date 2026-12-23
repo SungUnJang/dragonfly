@@ -283,3 +283,19 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .cfee{margin:.4em 1em 0;text-align:center;line-height:1.45}.cfee b{font-weight:400;color:#ffd86b;font-size:1.15em}.cfee small{color:#9fb0e0;font-size:.75em}
 .chalm .ichk{margin:.5em 1em 0;color:#dfe8ff}
 .cnoitem{margin:.5em 1em 0;text-align:center;font-size:.78em;color:#ff9a9a}
+
+/* 12스테이지 엔딩 · 칭호 */
+.ending{background:linear-gradient(#0a0720b0,#0a0720e0 45%,#0a0720c0);gap:.55em}
+.ending>*{animation:eup .9s both}.ending>:nth-child(2){animation-delay:.25s}.ending>:nth-child(3){animation-delay:.6s}.ending>:nth-child(4){animation-delay:1s}.ending>:nth-child(5){animation-delay:1.5s}.ending>:nth-child(6){animation-delay:1.9s}.ending>:nth-child(7){animation-delay:2.2s}
+@keyframes eup{from{opacity:0;transform:translateY(1em)}}
+.result.ending .e0{font-size:.85em;letter-spacing:.22em;color:#ffd9a0}
+.result.ending h2{font-size:3em;margin:0;background:linear-gradient(#fff6d8,#ffc56a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 .06em .3em #ff9a3a88)}
+.result.ending .e1{font-size:1em;line-height:1.7;color:#e6e4ff;word-break:keep-all}
+.ecrew{display:flex;gap:.45em;width:100%;padding:.4em 0}
+.ecrew figure{flex:1;margin:0}.ecrew img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:.6em;border:2px solid #ffd9a0;box-shadow:0 0 .8em #ffb35a66}
+.ecrew figcaption{font-size:.62em;color:#ffe9c0;margin-top:.35em;word-break:keep-all;line-height:1.25}
+.etitle{border:2px solid #ffd86b;border-radius:1em;padding:.5em 1.6em .6em;background:#1a1040cc;box-shadow:0 0 1.4em #ffb35a55}
+.etitle small{display:block;color:#cfc8ff;font-size:.8em}.result .etitle b{font-size:1.7em;color:#ffe27a}
+.result.ending .e2{font-size:.9em;color:#cfc8ff}
+.hofcell.fin{flex-direction:column;gap:.1em;line-height:1.05}.hofcell.fin span{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.92em}
+.ftitle{font-style:normal;font-size:.58em;line-height:1.1;padding:.14em .8em;border-radius:99px;background:linear-gradient(90deg,#2a1a6a,#6a2ad0);color:#ffe9a0;flex:none}

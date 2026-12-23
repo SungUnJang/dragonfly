@@ -277,11 +277,23 @@ function deathCountdown(s, g) {
     if (b.dataset.a === 'end') return end();
     if (b.dataset.a === 'rev' && (me.items.revive || 0) > 0 && !g._revived) { done = true; g._revived = true; clearInterval(iv); m.remove(); await save({ 'items/revive': me.items.revive - 1 }); g.revive(); } };
 }
+// 마지막 스테이지를 깨면 나오는 엔딩
+const FTITLE = '은하의 수호자', isFinal = e => (e.g || 0) >= gChal(12, chR(CHAL[4]));
+function ending(s, r, old) {
+  const crew = CHAL.map(c => DRAGONS.find(d => d.name === c.only)), first = old < chR(CHAL[4]) && !admin;
+  const m = el('div', 'result win ending', `<p class="e0">DRAGONFLY · FINAL SEASON</p><h2>은하의 종착점</h2><p class="e1">종말룡이 스러지고, 모든 별빛이 제자리로 돌아왔어요.<br>긴 여행을 함께해 준 드래곤들에게 고마워요.</p>
+    <div class="ecrew">${crew.map(d => `<figure><img src="${portrait(d.id)}" alt=""><figcaption>${esc(dname(d.id))}</figcaption></figure>`).join('')}</div>
+    <div class="etitle"><small>${first ? '새로운 칭호를 얻었어요' : '나의 칭호'}</small><b>${FTITLE}</b></div>
+    <p class="e2">${esc(me.nick)} · 점수 ${fmt(r.score)}</p><div class="rbtns"></div>`);
+  for (const [t, f, c] of [['명예의 전당 보기', () => hof(0), 'big'], ['챌린저스 선택', chalSelect, 'ghost']]) { const b = el('button', 'btn ' + (c || ''), t); b.onclick = f; m.querySelector('.rbtns').append(b); }
+  s.append(m); setTimeout(() => m.classList.add('on'), 30); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => SFX.tone(f, .9, 'sine', .05), i * 190));
+}
 async function storyEnd(s, stage, start, id, r, used) {
   if (s._ended) return; s._ended = true;
   if (stage >= 8) { // 챌린저스: 기록만 남고 포인트는 없어요
     const old = (me.chal || {})[stage] || 0, i = stage - 8;
     if (r.cleared > old) { await save({ ['chal/' + stage]: r.cleared }); await syncLead(true); }
+    if (r.done && stage === 12) return ending(s, r, old);
     resultPanel(s, { title: r.done ? '챌린저스 정복!' : r.quit ? '도전 종료' : '게임 종료', cls: r.done ? 'win' : 'lose',
       lines: [`<span class="rl">이번 기록</span> <b>${r.cleared >= 1 ? `${stage}-${r.cleared}` : '1라운드 실패'}</b> <small>점수 ${fmt(r.score)}</small>`,
         `<span class="rl">최고 기록</span> <b>${Math.max(old, r.cleared) ? `${stage}-${Math.max(old, r.cleared)}` : '-'}</b>${r.cleared > old ? ' <small class="gold">갱신!</small>' : ''}`,
@@ -409,7 +421,7 @@ async function hof(tab) {
       if (!rows && i === 0) { layer.append(place(p, [H.cols[1][0], y0, H.cols[2][1], y1], el('div', 'hofcell', '불러오는 중…'))); continue; }
       if (rows && !rows.length && i === 0) { layer.append(place(p, [H.cols[1][0], y0, H.cols[2][1], y1], el('div', 'hofcell', '아직 기록이 없어요'))); continue; }
       if (!e) continue;
-      const nm = place(p, [H.cols[1][0], y0, H.cols[1][1], y1], el('div', 'hofcell' + (e.uid === B.uid ? ' me' : ''), esc(e.nick)));
+      const nm = place(p, [H.cols[1][0], y0, H.cols[1][1], y1], el('div', 'hofcell' + (e.uid === B.uid ? ' me' : '') + (!tab && isFinal(e) ? ' fin' : ''), !tab && isFinal(e) ? `<span>${esc(e.nick)}</span><i class="ftitle">${FTITLE}</i>` : esc(e.nick)));
       const v = place(p, [H.cols[2][0], y0, H.cols[2][1], y1], el('div', 'hofcell val', tab ? `${fmt(e.r)}점` : pctR(estR(e))));
       v.title = tab ? `${e.w || 0}승 ${e.l || 0}패` : `최고 점수 ${fmt(e.score)}점`; layer.append(nm, v);
     }
