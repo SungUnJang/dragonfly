@@ -243,6 +243,7 @@ async function startStory(stage, id, used) {
   const { s, cv, cutin } = gameScreen();
   const pb = el('button', 'gbtn pause', '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>'); pb.setAttribute('aria-label', '일시정지');
   const sb = el('button', 'gbtn spx', '필살기<small>X</small>');
+  if (stage === 12) setTimeout(preCuts, 8000); // 엔딩 그림을 미리 받아 둬요
   s.append(pb, sb); show(s); busy(true); await loadImg(id); busy(false); SFX.unlock();
   const g = new Story(cv, { dragon: id, stage, start, items: used, cutin, dname: dname(id),
     onHud: h => sb.classList.toggle('rdy', h.ready),
@@ -281,10 +282,26 @@ function deathCountdown(s, g) {
 }
 // 마지막 스테이지를 깨면 나오는 엔딩
 const FTITLE = '은하의 수호자', isFinal = e => (e.g || 0) >= gChal(12, chR(CHAL[4]));
+// 엔딩 크레딧: 화면이 어두워진 뒤 그림을 한 컷씩 보여주고, 마지막 컷이 어두워지며 감사 인사로 끝나요 (누르면 다음 컷)
+const CUTS = [1, 2, 3, 4].map(i => `assets/ui/end${i}.webp`), CUT = { fade: 600, hold: 1400, out: 500, dark: 3200, thanks: 2300 } /* 한 컷 2.5초 */;
+const preCuts = () => CUTS.map(u => { const i = new Image(); i.src = u; return i; });
+async function credits(s) {
+  const b = el('div', 'credits', `<div class="cshade"></div><p class="cthx">플레이 해주셔서 감사합니다.</p><button class="cskip">건너뛰기</button>`), shade = b.querySelector('.cshade'); let next = null, skip = false;
+  const wait = (ms, tap = true) => skip ? Promise.resolve() : new Promise(res => { const t = setTimeout(done, ms); function done() { clearTimeout(t); next = null; res(); } next = f => { if (tap || f) done(); }; });
+  b.onclick = () => next && next(false); b.querySelector('.cskip').onclick = ev => { ev.stopPropagation(); skip = true; if (next) next(true); };
+  s.append(b); const im = preCuts(); await wait(60, false); b.classList.add('on'); await wait(1500, false); // 게임 화면이 천천히 어두워져요
+  const chord = [[392, 494, 587], [440, 523, 659], [349, 440, 523], [330, 392, 494]];
+  for (let i = 0; i < CUTS.length && !skip; i++) {
+    const img = im[i]; await Promise.race([img.decode().catch(() => { }), wait(6000, false)]); if (skip) break; if (!img.naturalWidth) continue; // 그림을 못 불러오면 건너뛰어요
+    const last = i === CUTS.length - 1; img.className = 'cut k' + i; img.alt = ''; b.insertBefore(img, shade); void img.offsetWidth; img.classList.add('on'); chord[i].forEach((f, j) => setTimeout(() => b.isConnected && !skip && SFX.tone(f, 1.9, 'sine', .035), j * 260));
+    await wait(CUT.fade, false); await wait(CUT.hold);
+    if (last) { b.classList.add('dark'); await wait(CUT.dark, false); await wait(CUT.thanks); } else { img.classList.remove('on'); await wait(CUT.out, false); img.remove(); }
+  }
+  b.classList.add('bye'); setTimeout(() => b.remove(), 1500);
+}
 function ending(s, r, old) {
-  const crew = CHAL.map(c => DRAGONS.find(d => d.name === c.only)), first = old < chR(CHAL[4]) && !admin;
-  const m = el('div', 'result win ending', `<p class="e0">DRAGONFLY · FINAL SEASON</p><h2>은하의 종착점</h2><p class="e1">종말룡이 스러지고, 모든 별빛이 제자리로 돌아왔어요.<br>긴 여행을 함께해 준 드래곤들에게 고마워요.</p>
-    <div class="ecrew">${crew.map(d => `<figure><img src="${portrait(d.id)}" alt=""><figcaption>${esc(dname(d.id))}</figcaption></figure>`).join('')}</div>
+  const first = old < chR(CHAL[4]) && !admin;
+  const m = el('div', 'result win ending', `<p class="e0">DRAGONFLY · FINAL SEASON</p><h2>은하의 종착점</h2>
     <div class="etitle"><small>${first ? '새로운 칭호를 얻었어요' : '나의 칭호'}</small><b>${FTITLE}</b></div>
     <p class="e2"><i class="ftitle">${FTITLE}</i> ${esc(me.nick)} · 점수 ${fmt(r.score)}</p><div class="rbtns"></div>`);
   for (const [t, f, c] of [['명예의 전당 보기', () => hof(0), 'big'], ['챌린저스 선택', chalSelect, 'ghost']]) { const b = el('button', 'btn ' + (c || ''), t); b.onclick = f; m.querySelector('.rbtns').append(b); }
@@ -295,7 +312,7 @@ async function storyEnd(s, stage, start, id, r, used) {
   if (stage >= 8) { // 챌린저스: 기록만 남고 포인트는 없어요
     const old = (me.chal || {})[stage] || 0, i = stage - 8;
     if (r.cleared > old) { await save({ ['chal/' + stage]: r.cleared }); await syncLead(true); }
-    if (r.done && stage === 12) return ending(s, r, old);
+    if (r.done && stage === 12) { await credits(s); return ending(s, r, old); }
     resultPanel(s, { title: r.done ? '챌린저스 정복!' : r.quit ? '도전 종료' : '게임 종료', cls: r.done ? 'win' : 'lose',
       lines: [`<span class="rl">이번 기록</span> <b>${r.cleared >= 1 ? `${stage}-${r.cleared}` : '1라운드 실패'}</b> <small>점수 ${fmt(r.score)}</small>`,
         `<span class="rl">최고 기록</span> <b>${Math.max(old, r.cleared) ? `${stage}-${Math.max(old, r.cleared)}` : '-'}</b>${r.cleared > old ? ' <small class="gold">갱신!</small>' : ''}`,

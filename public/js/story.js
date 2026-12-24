@@ -460,7 +460,7 @@ export class Story extends Base {
   // 11스테이지는 3라운드뿐이라, 난이도는 다른 스테이지의 6·8·10라운드 정도로 계산해요
   get er() { return this.fi ? [6, 6, 6, 7, 7, 7, 8, 8, 9, 9, 10][this.round] : this.lu ? [6, 6, 8, 10][this.round] : this.round; }
   isB(r) { return this.fi ? r === 5 || r === 10 : this.lu ? r === 3 : r % 5 === 0; }
-  get F() { return this.fi ? [40, 40, 56, 76, 105, 130, 185, 240, 300, 370, 70][this.round] : this.ch ? chF(Math.max(1, this.er)) * (this.st.hm || 1) * (this.lu ? (this.round <= 1 ? .4 : 1) : this.si >= 8 && this.round <= 4 ? .8 : 1) : hpF(this.S, Math.max(1, this.round)); }
+  get F() { return this.fi ? [40, 40, 84, 114, 158, 195, 278, 360, 450, 555, 70][this.round] : this.ch ? chF(Math.max(1, this.er)) * (this.st.hm || 1) * (this.lu ? (this.round <= 1 ? .4 : 1) : this.si >= 8 && this.round <= 4 ? .8 : 1) : hpF(this.S, Math.max(1, this.round)); }
   // 발사 간격(프레임). 공속이 딱 떨어지지 않는 용(6.5 등)은 반올림하지 않고 남은 만큼 다음 발에 이어서 맞춰요
   get gap() { const v = this.gun.rate * Math.pow(.9, this.bf.spd); return Math.max(3, Number.isInteger(this.gun.rate) ? Math.round(v) : v); }
   get es() { return 2.5 + this.lv * .36 + this.er * (this.ch ? .09 : .05); }
@@ -1122,6 +1122,7 @@ export class Story extends Base {
     this.hud(c);
   }
   drawEB(c, b, tint) {
+    if (b.k === 'spot') return this.drawSpot(c, b);
     if (b.q !== undefined) { const same = b.q === this.col, R = b.r + 3; c.globalAlpha = same ? .5 : 1; c.fillStyle = '#000a'; qshape(c, b.x, b.y, R + 2.5, b.q); c.fill(); c.fillStyle = Q[b.q]; qshape(c, b.x, b.y, R, b.q); c.fill(); if (!same) { c.fillStyle = '#fff'; qshape(c, b.x, b.y, b.r * .5, b.q); c.fill(); } c.globalAlpha = 1; return; } // 흡수되는 같은 색 탄은 흐리게
     if (b.k === 'rock') { if (this.ch) { c.fillStyle = '#ffb35a'; c.beginPath(); c.arc(b.x, b.y, b.r + 3.5, 0, TAU); c.fill(); } c.fillStyle = '#6a5040'; c.strokeStyle = OL; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#a8805a'; c.beginPath(); c.arc(b.x - b.r * .3, b.y - b.r * .3, b.r * .4, 0, TAU); c.fill(); return; }
     if (b.k === 'ice' || b.k === 'shard') { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx) - Math.PI / 2); const r = b.k === 'ice' ? 1.2 : .9; c.fillStyle = b.k === 'ice' ? '#e6f6ff' : tint; c.strokeStyle = '#000a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 18 * r); c.lineTo(6 * r, -8 * r); c.lineTo(0, -12 * r); c.lineTo(-6 * r, -8 * r); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillRect(-1, -6 * r, 2, 14 * r); c.restore(); return; }
