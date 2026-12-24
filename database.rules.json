@@ -38,6 +38,46 @@
     "notice": {
       ".read": true,
       ".write": "auth != null && auth.token.email == 'u61646d696e@dragonfly.game'"
+    },
+    "gifts": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'u61646d696e@dragonfly.game'"
+    },
+    "vault": {
+      ".read": "auth != null && auth.token.email == 'u61646d696e@dragonfly.game'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')",
+        ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')",
+        ".validate": "auth.token.email == 'u61646d696e@dragonfly.game' || newData.child('tot').val() == data.child('tot').val() || (newData.child('tot').val() <= (data.child('tot').exists() ? data.child('tot').val() : 0) + 5000000 && newData.child('t').val() == now && (!data.child('t').exists() || now - data.child('t').val() > 15000))",
+        "tot": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "used": {
+          ".validate": "auth.token.email == 'u61646d696e@dragonfly.game' || (newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= newData.parent().child('tot').val())"
+        },
+        "fill": {
+          "$gid": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().parent().child('tot').val()"
+          }
+        }
+      }
+    },
+    "claims": {
+      ".read": "auth != null && auth.token.email == 'u61646d696e@dragonfly.game'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')",
+        "$gid": {
+          ".write": "auth != null && (auth.token.email == 'u61646d696e@dragonfly.game' || (auth.uid == $uid && !data.exists()))",
+          ".validate": "auth.token.email == 'u61646d696e@dragonfly.game' || (newData.child('st').val() == 'wait' && newData.child('p').val() == root.child('gifts').child($gid).child('p').val() && root.child('vault').child($uid).child('fill').child($gid).val() >= root.child('gifts').child($gid).child('p').val() && newData.parent().parent().parent().child('vault').child($uid).child('used').val() >= (root.child('vault').child($uid).child('used').exists() ? root.child('vault').child($uid).child('used').val() : 0) + root.child('gifts').child($gid).child('p').val())"
+        }
+      }
+    },
+    "coupons": {
+      ".read": "auth != null && auth.token.email == 'u61646d696e@dragonfly.game'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'u61646d696e@dragonfly.game')",
+        ".write": "auth != null && auth.token.email == 'u61646d696e@dragonfly.game'"
+      }
     }
   }
 }
