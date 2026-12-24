@@ -282,20 +282,24 @@ function deathCountdown(s, g) {
 }
 // 마지막 스테이지를 깨면 나오는 엔딩
 const FTITLE = '은하의 수호자', isFinal = e => (e.g || 0) >= gChal(12, chR(CHAL[4]));
-// 엔딩 크레딧: 화면이 어두워진 뒤 그림을 한 컷씩 보여주고, 마지막 컷이 어두워지며 감사 인사로 끝나요 (누르면 다음 컷)
-const CUTS = [1, 2, 3, 4].map(i => `assets/ui/end${i}.webp`), CUT = { fade: 600, hold: 1400, out: 500, dark: 3200, thanks: 2300 } /* 한 컷 2.5초 */;
+// 엔딩 크레딧: 6초 동안 어두워진 뒤 그림을 한 컷씩 3초 보여주고, 바깥쪽부터 2초에 걸쳐 어두워지며 다음 컷으로 넘어가요.
+// 마지막 컷은 어두워지며 맺음말, 이어서 감사 인사로 끝나요 (화면을 누르면 다음 컷, 건너뛰기는 바로 끝으로)
+const CUTS = [1, 2, 3, 4].map(i => `assets/ui/end${i}.webp`), CUT = { dim: 6000, open: 700, show: 3000, close: 1700, black: 300, last: 3000, story: 2600, swap: 800, thanks: 2600 };
 const preCuts = () => CUTS.map(u => { const i = new Image(); i.src = u; return i; });
 async function credits(s) {
-  const b = el('div', 'credits', `<div class="cshade"></div><p class="cthx">플레이 해주셔서 감사합니다.</p><button class="cskip">건너뛰기</button>`), shade = b.querySelector('.cshade'); let next = null, skip = false;
-  const wait = (ms, tap = true) => skip ? Promise.resolve() : new Promise(res => { const t = setTimeout(done, ms); function done() { clearTimeout(t); next = null; res(); } next = f => { if (tap || f) done(); }; });
+  const b = el('div', 'credits', `<div class="cbase"></div><div class="cshade"></div><p class="cthx cend">종말룡이 스러지고,<br>모든 별빛이 제자리로 돌아왔어요.</p><p class="cthx cbye">플레이 해주셔서 감사합니다.</p><button class="cskip">건너뛰기</button>`), base = b.querySelector('.cbase'), shade = b.querySelector('.cshade'), fin = b.querySelector('.cend'), thx = b.querySelector('.cbye'); let next = null, skip = false;
+  // ms 동안 f(0~1)를 불러요. 누르면 끝으로 건너뛰어요
+  const run = (ms, f = () => { }, tap = false) => new Promise(res => { if (skip) { f(1); return res(); } const t0 = performance.now(); let on = true; const end = () => { if (!on) return; on = false; clearTimeout(tm); next = null; f(1); res(); }, tm = setTimeout(end, ms), step = t => { if (!on) return; f(Math.min(1, Math.max(0, (t - t0) / ms))); requestAnimationFrame(step); }; next = force => { if (tap || force) end(); }; requestAnimationFrame(step); });
+  // 가장자리에서 가운데로 좁혀 오는 어둠: 0 = 다 보임, 1 = 완전히 까맘
+  const iris = k => { const a = 100 - k * 150; shade.style.background = k >= 1 ? '#000' : k <= 0 ? 'none' : `radial-gradient(ellipse farthest-corner at 50% 50%, #0000 ${a.toFixed(2)}%, #000 ${(a + 50).toFixed(2)}%)`; }, soft = k => k * k * (3 - 2 * k);
   b.onclick = () => next && next(false); b.querySelector('.cskip').onclick = ev => { ev.stopPropagation(); skip = true; if (next) next(true); };
-  s.append(b); const im = preCuts(); await wait(60, false); b.classList.add('on'); await wait(1500, false); // 게임 화면이 천천히 어두워져요
-  const chord = [[392, 494, 587], [440, 523, 659], [349, 440, 523], [330, 392, 494]];
+  s.append(b); const im = preCuts(); SFX.tone(196, 5.5, 'sine', .03, 98); await run(CUT.dim, k => { base.style.opacity = soft(k); });
+  const chord = [[392, 494, 587], [440, 523, 659], [349, 440, 523], [330, 392, 494]]; iris(1);
   for (let i = 0; i < CUTS.length && !skip; i++) {
-    const img = im[i]; await Promise.race([img.decode().catch(() => { }), wait(6000, false)]); if (skip) break; if (!img.naturalWidth) continue; // 그림을 못 불러오면 건너뛰어요
-    const last = i === CUTS.length - 1; img.className = 'cut k' + i; img.alt = ''; b.insertBefore(img, shade); void img.offsetWidth; img.classList.add('on'); chord[i].forEach((f, j) => setTimeout(() => b.isConnected && !skip && SFX.tone(f, 1.9, 'sine', .035), j * 260));
-    await wait(CUT.fade, false); await wait(CUT.hold);
-    if (last) { b.classList.add('dark'); await wait(CUT.dark, false); await wait(CUT.thanks); } else { img.classList.remove('on'); await wait(CUT.out, false); img.remove(); }
+    const img = im[i]; await Promise.race([img.decode().catch(() => { }), run(6000)]); if (skip) break; if (!img.naturalWidth) continue; // 그림을 못 불러오면 건너뛰어요
+    const last = i === CUTS.length - 1; img.className = 'cut k' + i; img.alt = ''; b.insertBefore(img, shade); chord[i].forEach((f, j) => setTimeout(() => b.isConnected && !skip && SFX.tone(f, 2.4, 'sine', .035), j * 300));
+    await run(CUT.open, k => iris(1 - soft(k))); await run(CUT.show - CUT.open, undefined, true);
+    if (last) { b.classList.add('dark'); await run(CUT.last, k => { iris(soft(k)); fin.style.opacity = Math.max(0, (k - .35) / .65); }); await run(CUT.story, undefined, true); await run(CUT.swap, k => { fin.style.opacity = 1 - k; }); await run(CUT.swap, k => { thx.style.opacity = k; }); await run(CUT.thanks, undefined, true); } else { await run(CUT.close, k => iris(soft(k))); img.remove(); await run(CUT.black); }
   }
   b.classList.add('bye'); setTimeout(() => b.remove(), 1500);
 }

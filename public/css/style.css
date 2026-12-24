@@ -297,16 +297,13 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .ftitle{font-style:normal;font-size:.62em;line-height:1.2;padding:.22em .7em;border-radius:99px;background:linear-gradient(90deg,#2a1a6a,#6a2ad0);color:#ffe9a0;flex:none}
 
 /* 엔딩 크레딧 */
-.credits{position:absolute;inset:0;z-index:40;overflow:hidden;background:#000;opacity:0;transition:opacity 1.5s ease;cursor:pointer}
-.credits.on{opacity:1}.credits.bye{opacity:0;pointer-events:none}
-.credits .cut{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s ease;animation:cutz 7s linear both;-webkit-user-drag:none}
-.credits .cut.on{opacity:1;transition-duration:.6s}
+.credits{position:absolute;inset:0;z-index:40;overflow:hidden;cursor:pointer;transition:opacity 1.5s ease}
+.credits.bye{opacity:0;pointer-events:none}
+.cbase,.cshade{position:absolute;inset:0}.cbase{background:#000;opacity:0}
+.credits .cut{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:cutz 8s linear both;-webkit-user-drag:none}
 .credits .cut.k1,.credits .cut.k3{animation-direction:reverse}
-@keyframes cutz{from{transform:scale(1)}to{transform:scale(1.09)}}
-.cshade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 3s ease-in}
-.credits.dark .cshade{opacity:1}
-.cthx{position:absolute;left:0;right:0;top:46%;margin:0;padding:0 1em;text-align:center;font-size:1.65em;line-height:1.5;color:#fff6d8;text-shadow:0 0 .7em #000,0 0 1.2em #ffb35a99;opacity:0;transition:opacity 1.6s ease 1s;word-break:keep-all}
-.credits.dark .cthx{opacity:1}
+@keyframes cutz{from{transform:scale(1)}to{transform:scale(1.07)}}
+.cthx{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);margin:0;padding:0 1em;text-align:center;font-size:1.65em;line-height:1.5;color:#fff6d8;text-shadow:0 0 .7em #000,0 0 1.2em #ffb35a99;opacity:0;word-break:keep-all}
 .cskip{position:absolute;right:.9em;bottom:.9em;padding:.55em 1.1em;border:1px solid #fff6;border-radius:99px;background:#0007;color:#fffc;font:inherit;font-size:.85em}
 .credits.dark .cskip{opacity:0;pointer-events:none;transition:opacity .6s}
 @media (prefers-reduced-motion:reduce){.credits .cut{animation:none}}
