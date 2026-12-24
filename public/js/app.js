@@ -3,6 +3,7 @@ import { DRAGONS, TIERS, EGGS, REFUND, ITEMS, STAGES, ROUNDS, UNLOCK, PTS_MUL, C
 import { createBackend, isAdminNick } from './backend.js';
 import { Versus, SFX, drawDragon, sprite } from './engine.js';
 import { Story, BUFFS } from './story.js';
+import { HIDDEN, GOLD, VaultScene, gateArt, skyLoad, skyTier } from './sky.js';
 
 const $ = (s, e = document) => e.querySelector(s);
 const box = $('#box');
@@ -119,6 +120,7 @@ function menu() {
   const acts = [stageSelect, lobby, () => hof(0), () => shop(0), () => dex(me.sel != null ? DRAGONS[me.sel].tier : 0), async () => { await B.logout(); me = null; admin = false; noticeSeen = false; login(); }];
   const names = ['스토리 모드', '대전모드', '명예의 전당', '상점', '드래곤 도감', '끝내기'];
   UI.menu.btn.forEach((r, i) => hs(p, r, names[i], acts[i]));
+  if (skyOK()) { const m = starMap(p); if (me.hid || admin) B.claims().then(c => { if (Object.entries(c).some(([id, q]) => q.st === 'sent' && !(me.cseen || {})[id]) && cur === s) { m.classList.add('gift'); toast('황금용의 창고에 선물이 도착했어요! 별을 이어 보세요.'); } }).catch(() => {}); }
   if (admin) { const a = el('button', 'adminbtn', '관리자'); a.onclick = adminPage; p.append(a); }
   show(s);
   if (!noticeSeen) { noticeSeen = true; B.getNotice().then(n => { if (n && n.on && String(n.text || '').trim() && cur === s) showNotice(n.text); }).catch(() => {}); }
@@ -175,7 +177,7 @@ function chalModal(i) {
     <p class="cdesc">${esc(st.d)}</p>
     <div class="conly"><img src="${portrait(D.id)}" alt=""><div><small>전용 드래곤</small><b>${esc(dname(D.id))}</b><span>이 스테이지는 이 드래곤으로만 도전할 수 있어요</span></div></div>
     <p class="rbest">이전 최고 기록 <b>${b ? `${S}-${b}` : '없음'}</b> <small>· ${chR(st)}라운드</small></p>
-    <p class="cfee">도전 비용 <b>${fmt(CH_FEE)}P</b>${admin ? ' <small>(관리자 무료)</small>' : ''}<br><small>내 포인트 ${fmt(me.points)}P · 챌린저스 모드는 포인트 보상이 없어요</small></p>
+    <p class="cfee">도전 비용 <b>${fmt(CH_FEE)}P</b>${admin ? ' <small>(관리자 무료)</small>' : ''}<br><small>내 포인트 ${fmt(me.points)}P · 챌린저스 모드는 포인트 보상이 없어요${admin || me.hid ? '<br>대신 얻은 점수가 황금용의 창고에 쌓여요' : ''}</small></p>
     <p class="cnoitem">챌린저스 모드에서는 아이템을 쓸 수 없어요</p>
     <div class="rstart"><button class="btn ghost" data-a="no">취소</button><button class="btn big" data-a="go">도전 시작</button></div>`);
   const m = modal(inner, 'statwrap');
@@ -202,12 +204,126 @@ function welcome() {
   const m = modal(inner); m.onclick = e => { if (e.target.dataset.a || e.target === m) m.remove(); };
 }
 
+/* ---------- 7스테이지(히든): 메인 화면의 별을 이으면 열려요 ---------- */
+const skyOK = () => admin || [0, 1, 2, 3, 4, 5].every(i => bestR(i) >= ROUNDS); // 1~6스테이지를 모두 정복한 유저만 별이 보여요
+const STARS = [[92, 456], [186, 690], [392, 806], [452, 574], [612, 494], [772, 606]], SREG = [24, 404, 918, 868]; // 메인 그림 위의 별 자리
+function starMap(p) {
+  const [x0, y0, x1, y1] = SREG, w = x1 - x0, h = y1 - y0, m = place(p, SREG, el('div', 'stars', `<svg viewBox="${x0} ${y0} ${w} ${h}" aria-hidden="true"><path class="sl2"/><path class="sl"/>${STARS.map(([x, y], i) => `<g class="st" style="--d:${(i * .47).toFixed(2)}s" transform="translate(${x} ${y})"><circle r="26" class="sg"/><path d="M0-19 3.2-3.2 19 0 3.2 3.2 0 19-3.2 3.2-19 0-3.2-3.2Z"/></g>`).join('')}</svg>`));
+  const line = m.querySelector('.sl'), soft = m.querySelector('.sl2'), g = [...m.querySelectorAll('.st')]; let on = [], down = false, tm, done = false;
+  const at = e => { const r = m.getBoundingClientRect(); return [x0 + (e.clientX - r.left) / r.width * w, y0 + (e.clientY - r.top) / r.height * h]; };
+  const draw = q => { const d = on.map((i, k) => (k ? 'L' : 'M') + STARS[i].join(' ')).join('') + (q && on.length ? 'L' + q.map(v => v.toFixed(1)).join(' ') : ''); line.setAttribute('d', d || 'M0 0'); soft.setAttribute('d', d || 'M0 0'); g.forEach((e, i) => e.classList.toggle('on', on.includes(i))); };
+  const reset = () => { on = []; draw(); };
+  const hit = q => { const i = STARS.findIndex(([x, y], k) => !on.includes(k) && Math.hypot(x - q[0], y - q[1]) < 58); if (i < 0) return; on.push(i); SFX.unlock(); SFX.tone([523, 587, 659, 784, 880, 1046][on.length - 1], .5, 'sine', .06);
+    if (on.length === STARS.length) { done = true; draw(); m.classList.add('done'); [1046, 1318, 1568].forEach((f, k) => setTimeout(() => SFX.tone(f, .8, 'sine', .05), 150 + k * 130)); const f = el('div', 'sflash'); f.style.left = '50%'; f.style.top = '38%'; p.append(f); setTimeout(() => { if (cur && cur.contains(m)) skyGate(); }, 1150); } };
+  m.onpointerdown = e => { if (done) return; clearTimeout(tm); down = true; try { m.setPointerCapture(e.pointerId); } catch (x) {} const q = at(e); hit(q); if (!done) draw(q); };
+  m.onpointermove = e => { if (done || !down) return; const q = at(e); hit(q); if (!done) draw(q); };
+  m.onpointerup = m.onpointercancel = () => { if (done || !down) return; down = false; draw(); clearTimeout(tm); tm = setTimeout(reset, 3500); }; // 하나씩 눌러도 이어져요
+  draw(); return m;
+}
+function skyGate() {
+  if (!admin && me.hid) return vault();
+  menu(); const inner = el('div', 'gate', `<canvas width="640" height="300" aria-hidden="true"></canvas><b class="htag">${esc(HIDDEN.tag)}</b><h3>${HIDDEN.n}</h3><p>별을 따라가면 하늘에 떠 있는 황금룡의 섬이 있어요.<br>황금룡을 이기면 <b>미믹 보물상자</b>가 나타나요. ${GOLD.sec}초 동안 공격한 만큼 포인트를 얻어요. <b>(최대 ${fmt(GOLD.max)}P)</b></p><p class="once"><b>${skyTier()} 이하 드래곤만 참여할 수 있어요 (초월 · 유일 불가)</b><br>${admin ? '관리자는 몇 번이든 들어갈 수 있어요.' : '딱 한 번만 참여할 수 있어요. 중간에 쓰러져도 기회가 사라져요.'}</p><div class="rbtns"><button class="btn ghost" data-a="${admin ? 'vault' : 'no'}">${admin ? '창고 보기' : '다음에'}</button><button class="btn big" data-a="go">하늘섬으로</button></div>`);
+  const m = modal(inner, 'gatem'); gateArt(inner.querySelector('canvas'));
+  m.onclick = e => { const a = e.target.dataset.a; if (e.target === m || a === 'no') return m.remove(); if (a === 'vault') return vault(); if (a === 'go') dragonSelect('sky', { stage: 7 }); };
+}
+// 보물상자 포인트: 3초마다 조금씩 저장해서, 도중에 끊겨도 모은 만큼은 남아요
+async function goldSave(s, total) {
+  const d = total - (s._gold || 0); s._gold = total; const patch = {}; if (d > 0) patch.points = me.points + d; if (!admin) patch.hid = { t: (me.hid && me.hid.t) || Date.now(), p: total }; if (Object.keys(patch).length) await save(patch);
+}
+async function skyEnd(s, r) {
+  const got = r.gold !== undefined; if (got) await goldSave(s, r.gold); else if (!r.quit && !admin) await save({ hid: { t: Date.now(), p: 0 } });
+  const back = '메인 화면의 별을 다시 이으면 <b class="gold">황금용의 창고</b>로 들어갈 수 있어요';
+  resultPanel(s, { title: got ? '보물 획득!' : r.quit ? '하늘섬을 떠났어요' : '하늘섬에서 떨어졌어요', cls: got ? 'win' : 'lose',
+    lines: got ? [`<span class="htag">${esc(HIDDEN.tag)}</span>`, `<b class="gold bigp">+0P</b>`, r.gold >= GOLD.max ? '<b class="gold late">최대 포인트 달성!</b>' : '', `<small class="late">내 포인트 ${fmt(me.points)}P</small>`, `<small>${back}</small>`].filter(Boolean) : r.quit ? ['<small>아직 기회가 남아 있어요. 별을 다시 이어 도전해 보세요.</small>'] : [`<small>${back}</small>`],
+    buttons: got || !r.quit ? [['황금용의 창고로', vault, 'big'], ['시작 화면', menu, 'ghost']] : [['시작 화면', menu, 'big']] });
+  if (got) { const b = s.querySelector('.bigp'), t0 = performance.now() + 500; let n = 0; const f = t => { if (!b.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 2200)), q = 1 - (1 - k) ** 3; b.textContent = `+${fmt(k >= 1 ? r.gold : Math.floor(r.gold * q / 100) * 100)}P`; if (k > 0 && k < 1 && ++n % 5 === 0) SFX.tone(900 + k * 700, .05, 'sine', .03); if (k < 1) requestAnimationFrame(f); else for (const x of s.querySelectorAll('.late')) x.classList.add('on'); if (k >= 1) [784, 988, 1175, 1568].forEach((v, i) => setTimeout(() => SFX.tone(v, .5, 'triangle', .05), i * 90)); }; requestAnimationFrame(f); } // 얻은 포인트를 촤르륵 세어 보여줘요
+}
+
+/* ---------- 황금용의 창고: 챌린저스에서 얻은 점수가 창고 포인트로 쌓이고, 목표를 채우면 기프티콘을 신청해요 ---------- */
+const VMAX = 5000000; // 한 번에 쌓을 수 있는 최대치 (데이터베이스 규칙과 같은 값)
+async function stash(n) { // 저장에 실패하면 me.vp 에 남겨 두었다가 다음에 함께 넣어요
+  const sum = Math.floor(n || 0) + (me.vp || 0); if (sum <= 0) return true; const a = Math.min(VMAX, sum);
+  try { await B.vaultAdd(a, me.nick); } catch (e) { if (n) { apply(me, { vp: sum }); B.save({ vp: sum }).catch(() => {}); } return false; }
+  if (me.vp || sum > a) await save({ vp: sum > a ? sum - a : null }); return true;
+}
+const gimg = u => /^data:image\//.test(u || '') ? esc(u) : '';
+const POT = '<svg viewBox="0 0 48 48"><path d="M7 21c0-8 5-12 10-12h14c5 0 10 4 10 12Z" fill="#a8501f" stroke="#4a2208" stroke-width="2.5"/><rect x="7" y="21" width="34" height="18" rx="2" fill="#8a3d16" stroke="#4a2208" stroke-width="2.5"/><path d="M14 10v29M34 10v29M7 22h34" stroke="#f0b53a" stroke-width="3.4"/><rect x="20" y="18" width="8" height="10" rx="2" fill="#ffd86b" stroke="#4a2208" stroke-width="2"/></svg>';
+async function vault() {
+  const s = scr('vault'), cv = el('canvas'), head = el('header', 'chead'), body = el('div', 'vbody'), bal = el('div', 'vbal', '<small>창고 포인트</small><b>…</b>');
+  const b = el('button', 'back', '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'); b.setAttribute('aria-label', '뒤로'); b.onclick = menu; head.append(b, el('h2', '', '황금용의 창고')); s.append(cv, head, bal, body); show(s);
+  const V = new VaultScene(cv); s._game = V; s._cleanup = () => V.stop(); body.innerHTML = '<p class="vnote">창고 문을 여는 중…</p>';
+  let v, gifts, cl; const load = async () => { if (me.vp) await stash(0); const q = await Promise.all([B.vaultGet(), B.gifts(), B.claims()]); v = Object.assign({ tot: 0, used: 0, n: 0 }, q[0]); v.fill = Object.assign({}, v.fill); gifts = q[1].sort((a, b) => a.p - b.p); cl = q[2]; };
+  const free = () => Math.max(0, v.tot - (v.used || 0) - gifts.reduce((n, g) => n + (cl[g.id] ? 0 : v.fill[g.id] || 0), 0)); // 지워진 상품에 넣었던 포인트는 저절로 돌아와요
+  const draw = () => {
+    bal.querySelector('b').textContent = fmt(free()) + 'P'; V.k = Math.min(1, v.tot / 30000000); const f = free(), show = gifts.filter(g => g.on && !cl[g.id]), mine = Object.entries(cl).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
+    body.innerHTML = `<p class="vnote">챌린저스 모드에서 얻은 점수가 그대로 쌓여요 · 지금까지 ${fmt(v.tot)}P · 도전 ${fmt(v.n)}번</p>` + mine.map(([id, c]) => `<div class="vcard2 got ${c.st === 'sent' ? 'sent' : ''}"><div class="vimg">${gimg((gifts.find(g => g.id === id) || {}).img) ? `<img src="${gimg(gifts.find(g => g.id === id).img)}" alt="">` : POT}</div><div class="vin"><b>${esc(c.n)}</b><small>${c.st === 'sent' ? '황금용의 선물이 도착했어요!' : '신청 완료! 관리자가 기프티콘을 준비하고 있어요'}</small></div>${c.st === 'sent' ? `<button class="btn sm gold" data-a="open" data-g="${esc(id)}">선물 열기</button>` : '<span class="vwait">준비 중</span>'}</div>`).join('')
+      + show.map(g => { const x = Math.min(g.p, v.fill[g.id] || 0), full = x >= g.p, pc = Math.floor(x / g.p * 100), d = `data-g="${esc(g.id)}"`; return `<div class="vcard2 ${full ? 'full' : ''}"><div class="vimg">${gimg(g.img) ? `<img src="${gimg(g.img)}" alt="">` : POT}</div><div class="vin"><b>${esc(g.n)}</b><div class="vbar"><i style="width:${pc}%"></i><span>${pc}%</span></div><small>${fmt(x)} / ${fmt(g.p)}P</small></div><div class="vbtn">${full ? `<button class="btn big" data-a="claim" ${d}>기프티콘 신청하기</button>` : `<button class="btn sm ghost" data-a="back" ${d} ${x ? '' : 'disabled'}>빼기</button><button class="btn sm" data-a="half" ${d} ${f > 1 ? '' : 'disabled'}>절반 채우기</button><button class="btn sm gold" data-a="all" ${d} ${f ? '' : 'disabled'}>모두 채우기</button>`}</div></div>`; }).join('')
+      + (show.length || mine.length ? '' : '<p class="vnote vempty">아직 준비된 선물이 없어요.<br>포인트는 계속 쌓이니 걱정하지 마세요!</p>');
+  };
+  let lock = false; body.onclick = async e => {
+    const t = e.target.closest('[data-a]'); if (!t || lock) return; const a = t.dataset.a, id = t.dataset.g, g = gifts.find(q => q.id === id); lock = true;
+    try {
+      if (a === 'open') { busy(true); const img = await B.coupon(id); busy(false); if (!(me.cseen || {})[id]) await save({ ['cseen/' + id]: 1 }); return couponView(cl[id].n, img); }
+      if (a === 'claim') { const ok = await ask(`<b>${esc(g.n)}</b><br>채운 ${fmt(g.p)}P를 쓰고 기프티콘을 신청할까요?`, '신청하기'); if (!ok) return; busy(true); const c = { st: 'wait', p: g.p, n: g.n, nick: me.nick, t: Date.now() }, used = (v.used || 0) + g.p; await B.claim(id, c, used); cl[id] = c; v.used = used; delete v.fill[id]; V.pour(90); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => SFX.tone(f, .5, 'triangle', .05), i * 120)); toast('신청했어요! 기프티콘이 오면 여기에서 열 수 있어요.'); return draw(); }
+      const x = v.fill[id] || 0, f = free(), nx = a === 'back' ? 0 : Math.min(g.p, x + (a === 'all' ? f : Math.ceil(f / 2))); if (nx === x) return; busy(true); await B.vaultSave({ ['fill/' + id]: nx || null }); v.fill[id] = nx; if (nx > x) { V.pour(50); SFX.pick(); } draw();
+    } catch (x) { toast(x.message); } finally { lock = false; busy(false); }
+  };
+  try { await load(); if (cur === s) draw(); } catch (e) { body.innerHTML = `<p class="vnote vempty">${esc(e.message)}</p>`; }
+}
+function ask(html, yes) { return new Promise(res => { const m = modal(el('div', 'confirm', `<p>${html}</p><div class="rbtns"><button class="btn ghost" data-a="n">취소</button><button class="btn" data-a="y">${yes}</button></div>`)); m.onclick = e => { const a = e.target.dataset.a; if (e.target !== m && !a) return; m.remove(); res(a === 'y'); }; }); }
+function couponView(name, img) {
+  const u = gimg(img), m = modal(el('div', 'coupon', `<h3>${esc(name)}</h3>${u ? `<img src="${u}" alt="${esc(name)} 기프티콘">` : '<p>이미지를 불러오지 못했어요. 관리자에게 알려 주세요.</p>'}<div class="rbtns">${u ? `<a class="btn" href="${u}" download="${esc(name)}.${/^data:image\/png/.test(img) ? 'png' : 'jpg'}">이미지 저장</a>` : ''}<button class="btn ghost" data-a="x">닫기</button></div>`));
+  m.onclick = e => { if (e.target === m || e.target.dataset.a) m.remove(); };
+}
+
+/* ---------- 관리자: 황금용의 창고 (상품 · 신청 · 포인트) ---------- */
+// 올린 사진을 알맞은 크기로 줄여요 (무료 데이터베이스에 글자로 저장)
+async function shrink(file, max, limit) {
+  if (!file || !/^image\//.test(file.type)) throw new Error('이미지 파일을 골라 주세요.');
+  const url = URL.createObjectURL(file), im = new Image(); im.src = url; try { await im.decode(); } catch (e) { throw new Error('이 이미지는 열 수 없어요. JPG나 PNG로 올려 주세요.'); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  for (let k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), q = .9; ; q -= .1) { const c = el('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q); if (d.length < limit || q < .55) return d; if (q < .7) k *= .85; }
+}
+const pick = () => new Promise(res => { const i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => res(i.files[0] || null); i.style.display = 'none'; box.append(i); i.click(); setTimeout(() => i.remove(), 120000); });
+const day = t => t ? new Date(t).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '-';
+async function giftAdmin(tab = 0) {
+  const { s, body, head } = custom('관리자 · 황금용의 창고', adminPage); head.querySelector('.pts').remove(); const tabs = el('div', 'gtabs'), pane = el('div', 'gpane', '<p class="muted">불러오는 중…</p>'); body.append(tabs, pane); show(s);
+  let gifts = [], cl = {}, vs = {}, users = [], ed = null; const load = async () => { [gifts, cl, vs, users] = await Promise.all([B.gifts(), B.allClaims(), B.vaults(), B.listUsers()]); };
+  const nickOf = u => { const q = users.find(x => x.uid === u); return q ? q.nick : '(탈퇴한 유저)'; }, rows = () => Object.entries(cl).flatMap(([u, m]) => Object.entries(m).map(([g, c]) => ({ u, g, ...c }))).sort((a, b) => (a.st === 'sent') - (b.st === 'sent') || (b.t || 0) - (a.t || 0));
+  const over = u => Object.values(cl[u] || {}).reduce((n, c) => n + (c.p || 0), 0) > ((vs[u] || {}).tot || 0); // 신청한 포인트가 모은 포인트보다 많으면 이상한 기록
+  const draw = () => {
+    const w = rows().filter(r => r.st !== 'sent').length; tabs.innerHTML = ['상품', `신청${w ? ` <i>${w}</i>` : ''}`, '유저 포인트'].map((t, i) => `<button class="${i === tab ? 'on' : ''}" data-t="${i}">${t}</button>`).join('');
+    if (tab === 0) {
+      const g = ed || { n: '', p: 10000000, on: true, img: '' };
+      pane.innerHTML = `<div class="nedit gform"><b>${g.id ? '상품 고치기' : '새 상품 올리기'}</b><button class="gdrop" data-a="img">${gimg(g.img) ? `<img src="${gimg(g.img)}" alt="상품 이미지">` : '<span>＋ 상품 이미지 고르기<small>유저에게 보이는 사진이에요. 바코드가 있는 기프티콘은 신청 탭에서 보내 주세요.</small></span>'}</button><label>상품 이름<input class="tinp" data-k="n" maxlength="24" placeholder="예: 아메리카노 기프티콘" value="${esc(g.n)}"></label><label>채워야 할 포인트<input class="tinp" data-k="p" type="number" min="1" step="100000" value="${g.p}"></label><p class="muted">챌린저스 스테이지를 한 번 다 깨면 약 100만~200만 포인트가 쌓여요.</p><div class="nrow"><label><input type="checkbox" data-k="on" ${g.on ? 'checked' : ''}> 창고에 보이기</label><span>${g.id ? '<button class="btn sm ghost" data-a="new">취소</button>' : ''}<button class="btn sm" data-a="save">${g.id ? '고친 내용 저장' : '상품 올리기'}</button></span></div></div>
+        ${gifts.length ? gifts.map(x => `<div class="room"><div class="vimg">${gimg(x.img) ? `<img src="${gimg(x.img)}" alt="">` : POT}</div><div><b>${esc(x.n)}</b><small>${fmt(x.p)}P · ${x.on ? '보이는 중' : '숨김'} · 신청 ${rows().filter(r => r.g === x.id).length}건</small></div><button class="btn sm ghost" data-a="edit" data-g="${esc(x.id)}">고치기</button><button class="btn sm ghost" data-a="del" data-g="${esc(x.id)}">삭제</button></div>`).join('') : '<p class="muted">아직 올린 상품이 없어요.</p>'}`;
+    } else if (tab === 1) { const l = rows(); pane.innerHTML = `<p class="muted">유저가 포인트를 다 채우고 신청하면 여기에 나와요. 기프티콘 이미지를 올리면 그 유저의 창고에서만 열려요.</p>` + (l.length ? l.map(r => `<div class="room claim ${r.st === 'sent' ? 'done' : ''}"><div><b>${esc(nickOf(r.u))} <em>${esc(r.n)}</em></b><small>신청 ${day(r.t)} · ${fmt(r.p)}P${r.st === 'sent' ? ` · 보냄 ${day(r.s)}` : ''}</small><small>누적 ${fmt((vs[r.u] || {}).tot)}P · 도전 ${fmt((vs[r.u] || {}).n)}번</small>${over(r.u) ? '<small class="bad">신청 포인트가 모은 포인트보다 많아요. 확인해 주세요.</small>' : ''}</div><div class="cbtn">${r.st === 'sent' ? `<button class="btn sm ghost" data-a="see" data-u="${esc(r.u)}" data-g="${esc(r.g)}">보기</button><button class="btn sm ghost" data-a="send" data-u="${esc(r.u)}" data-g="${esc(r.g)}">다시 보내기</button>` : `<button class="btn sm gold" data-a="send" data-u="${esc(r.u)}" data-g="${esc(r.g)}">기프티콘 올리기</button>`}</div></div>`).join('') : '<p class="muted">아직 신청이 없어요.</p>'); }
+    else { const l = Object.entries(vs).map(([u, x]) => ({ u, ...x })).sort((a, b) => (b.tot || 0) - (a.tot || 0)); pane.innerHTML = '<p class="muted">줄을 누르면 포인트를 고칠 수 있어요. 도전 횟수에 비해 포인트가 너무 많으면 의심해 보세요.</p>' + (l.length ? `<div class="ulist"><table><thead><tr><th>닉네임</th><th>모은 포인트</th><th>쓴 포인트</th><th>도전</th><th>1번 평균</th></tr></thead><tbody>${l.map(x => `<tr data-u="${esc(x.u)}"><td>${esc(nickOf(x.u))}</td><td class="n">${fmt(x.tot)}</td><td class="n">${fmt(x.used)}</td><td class="n">${fmt(x.n)}</td><td class="n">${fmt((x.tot || 0) / Math.max(1, x.n || 1))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">아직 쌓인 포인트가 없어요.</p>'); }
+  };
+  tabs.onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = +b.dataset.t; ed = null; draw(); } };
+  const form = () => { const v = k => pane.querySelector(`[data-k=${k}]`); return { ...(ed || { img: '' }), n: v('n').value.trim(), p: Math.floor(+v('p').value || 0), on: v('on').checked }; };
+  pane.onclick = async e => {
+    const t = e.target.closest('[data-a]'), tr = e.target.closest('tr[data-u]');
+    try {
+      if (tr) { const u = tr.dataset.u, x = vs[u], m = modal(el('div', 'confirm rename', `<h3>${esc(nickOf(u))}</h3><p class="muted">모은 포인트 (전체)</p><input class="tinp" type="number" min="0" value="${x.tot || 0}"><div class="rbtns"><button class="btn ghost" data-a="n">취소</button><button class="btn" data-a="y">저장</button></div>`)); m.onclick = async ev => { const a = ev.target.dataset.a; if (ev.target === m || a === 'n') return m.remove(); if (a !== 'y') return; try { await B.vaultSave({ tot: Math.max(0, Math.floor(+m.querySelector('input').value || 0)) }, u); m.remove(); await load(); draw(); toast('저장했어요.'); } catch (q) { toast(q.message); } }; return; }
+      if (!t) return; const a = t.dataset.a, id = t.dataset.g, u = t.dataset.u;
+      if (a === 'img') { const f = await pick(); if (!f) return; const keep = form(); busy(true); ed = { ...keep, img: await shrink(f, 480, 160000) }; draw(); }
+      else if (a === 'new') { ed = null; draw(); } else if (a === 'edit') { ed = { ...gifts.find(g => g.id === id) }; draw(); body.scrollTop = 0; }
+      else if (a === 'save') { const g = form(); if (!g.n) return toast('상품 이름을 적어 주세요.'); if (g.p < 1) return toast('채워야 할 포인트를 적어 주세요.'); busy(true); const gid = g.id; delete g.id; await B.setGift(gid || null, { n: g.n, p: g.p, on: g.on, img: g.img || '', t: g.t || Date.now() }); ed = null; await load(); draw(); toast(gid ? '저장했어요.' : '상품을 올렸어요.'); }
+      else if (a === 'del') { const g = gifts.find(x => x.id === id); if (!await ask(`<b>${esc(g.n)}</b> 상품을 지울까요?<br><small>유저가 채워 둔 포인트는 저절로 돌아가요.</small>`, '삭제')) return; busy(true); await B.setGift(id, null); await load(); draw(); }
+      else if (a === 'see') { busy(true); const img = await B.coupon(id, u); busy(false); couponView(cl[u][id].n, img); }
+      else if (a === 'send') { const f = await pick(); if (!f) return; busy(true); const img = await shrink(f, 1400, 900000); busy(false); if (!await ask(`<img class="sendp" src="${img}" alt=""><b>${esc(nickOf(u))}</b>님에게 이 기프티콘을 보낼까요?`, '보내기')) return; busy(true); await B.sendCoupon(u, id, img); await load(); draw(); toast(`${nickOf(u)}님에게 보냈어요.`); }
+    } catch (x) { toast(x.message); } finally { busy(false); }
+  };
+  try { await load(); draw(); } catch (e) { pane.innerHTML = `<p class="muted">${esc(e.message)}<br>새 데이터베이스 규칙(database.rules.json)을 Firebase에 붙여넣었는지 확인해 주세요.</p>`; }
+}
+
 /* ---------- 드래곤 고르기 ---------- */
 function dragonSelect(mode, stage) {
-  const { s, body } = custom(mode === 'story' ? `${stage.stage}스테이지 ${STAGES[stage.stage - 1].n} · 드래곤 고르기` : '대전 드래곤 고르기', mode === 'story' ? stageSelect : lobby);
-  let sel = owned(me.sel) ? me.sel : ownedList()[0].id; const use = {};
-  const grid = el('div', 'dgrid'), info = el('div', 'dinfo'), items = el('div', 'iuse'), go = el('button', 'btn big', mode === 'story' ? '출격!' : '이 드래곤으로 대전');
-  grid.innerHTML = ownedList().map(d => `<button class="dcard" data-i="${d.id}" style="--tc:${TIERS[d.tier].c}"><img src="${portrait(d.id)}" alt="" loading="lazy"><span>${esc(dname(d.id))}</span>${tierTag(d.tier)}</button>`).join('');
+  const sky = mode === 'sky', play = mode === 'story' || sky, { s, body } = custom(sky ? HIDDEN.tag : play ? `${stage.stage}스테이지 ${STAGES[stage.stage - 1].n} · 드래곤 고르기` : '대전 드래곤 고르기', sky ? menu : play ? stageSelect : lobby);
+  const list = ownedList().filter(d => !sky || d.tier <= HIDDEN.tier); let sel = list.some(d => d.id === me.sel) ? me.sel : sky ? list[list.length - 1].id : list[0].id; const use = {};
+  const grid = el('div', 'dgrid'), info = el('div', 'dinfo'), items = el('div', 'iuse'), go = el('button', 'btn big', play ? '출격!' : '이 드래곤으로 대전');
+  if (sky) body.append(el('p', 'htier', `${skyTier()} 이하 드래곤만 참여할 수 있어요`));
+  grid.innerHTML = list.map(d => `<button class="dcard" data-i="${d.id}" style="--tc:${TIERS[d.tier].c}"><img src="${portrait(d.id)}" alt="" loading="lazy"><span>${esc(dname(d.id))}</span>${tierTag(d.tier)}</button>`).join('');
   const draw = () => {
     for (const b of grid.children) b.classList.toggle('on', +b.dataset.i === sel);
     const d = DRAGONS[sel], st = dragonStats(d);
@@ -215,10 +331,10 @@ function dragonSelect(mode, stage) {
     info.innerHTML = (mode === 'story' && d.tier < need ? `<p class="warn">${stage.stage}-15까지 가려면 ${TIERS[need].n} 등급 이상을 추천해요.</p>` : '') + `<h3>${esc(dname(d.id))} ${tierTag(d.tier)}</h3><p>공격 <em>${esc(d.an)}</em> · 필살기 <em>${esc(d.sn)}</em></p><p class="nums">공격력 ${fmt(st.atk)} · 공격 속도 ${st.rate}/초 · 이동 ${d.spd} · 체력 ${d.hp}</p>`;
   };
   grid.onclick = e => { const b = e.target.closest('.dcard'); if (b) { sel = +b.dataset.i; draw(); } };
-  if (mode === 'story' && (me.items.charge || 0) > 0) { items.innerHTML = `<label class="ichk"><input type="checkbox" data-k="charge"><img src="assets/ui/item_cookie.webp" alt="">필살기 쿠키 사용 <small>시작하자마자 필살기 100% · 보유 ${me.items.charge}개</small></label>`; items.onchange = e => { use.charge = e.target.checked; }; }
+  if (play && (me.items.charge || 0) > 0) { items.innerHTML = `<label class="ichk"><input type="checkbox" data-k="charge"><img src="assets/ui/item_cookie.webp" alt="">필살기 쿠키 사용 <small>시작하자마자 필살기 100% · 보유 ${me.items.charge}개</small></label>`; items.onchange = e => { use.charge = e.target.checked; }; }
   go.onclick = async () => {
-    await save({ sel });
-    if (mode === 'story') { if (use.charge) await save({ 'items/charge': Math.max(0, (me.items.charge || 0) - 1) }); startStory(stage.stage, sel, use.charge ? { charge: 1 } : {}); }
+    if (!sky) await save({ sel });
+    if (play) { if (use.charge) await save({ 'items/charge': Math.max(0, (me.items.charge || 0) - 1) }); startStory(stage.stage, sel, use.charge ? { charge: 1 } : {}); }
     else lobby();
   };
   draw(); body.append(grid, info, items, go); show(s);
@@ -244,7 +360,7 @@ async function startStory(stage, id, used) {
   const pb = el('button', 'gbtn pause', '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>'); pb.setAttribute('aria-label', '일시정지');
   const sb = el('button', 'gbtn spx', '필살기<small>X</small>');
   if (stage === 12) setTimeout(preCuts, 8000); // 엔딩 그림을 미리 받아 둬요
-  s.append(pb, sb); show(s); busy(true); await loadImg(id); busy(false); SFX.unlock();
+  s.append(pb, sb); show(s); busy(true); await loadImg(id); if (stage === 7) await skyLoad(); busy(false); if (cur !== s) return; SFX.unlock();
   const g = new Story(cv, { dragon: id, stage, start, items: used, cutin, dname: dname(id),
     onHud: h => sb.classList.toggle('rdy', h.ready),
     onPause: () => pause(true),
@@ -253,15 +369,16 @@ async function startStory(stage, id, used) {
       m.onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; m.remove(); pick(b.dataset.k); }; s.append(m);
     },
     onDeath: () => deathCountdown(s, g),
+    onTreasure: () => goldSave(s, 0), onGold: n => goldSave(s, n),
     onEnd: r => storyEnd(s, stage, start, id, r, used) });
   s._game = g; if (location.hash === '#dbg') window.__df = g; s._cleanup = () => g.stop(); g.start();
   sb.onclick = () => g.special();
   const pause = on => {
     if (g.state === 'end' || g.state === 'dead' || g.choosing) return; g.paused = on; let m = s.querySelector('.pausem'); if (m) m.remove(); if (!on) return;
-    m = el('div', 'result on pausem', `<h2>일시정지</h2><p>${stage}-${Math.max(1, g.round)} 라운드</p><div class="rbtns"></div>`);
+    m = el('div', 'result on pausem', `<h2>일시정지</h2><p>${stage === 7 ? esc(HIDDEN.tag) + ' · ' : ''}${stage}-${Math.max(1, g.round)} 라운드</p><div class="rbtns"></div>`);
     const add = (t, f, c) => { const b = el('button', 'btn ' + (c || ''), t); b.onclick = f; m.querySelector('.rbtns').append(b); };
     add('계속하기', () => pause(false), 'big'); add(SFX.on ? '소리 끄기' : '소리 켜기', e => { SFX.on = !SFX.on; try { localStorage.setItem('df-mute', SFX.on ? '0' : '1'); } catch (x) {} e.target.textContent = SFX.on ? '소리 끄기' : '소리 켜기'; });
-    add('포기하고 기록 저장', () => { m.remove(); g.state = 'end'; g.paused = false; storyEnd(s, stage, start, id, { cleared: g.cleared, score: g.score, done: false, quit: true }, used); }, 'ghost'); s.append(m);
+    add(stage === 7 ? (s._gold !== undefined ? '여기까지만 받고 나가기' : '나가기') : '포기하고 기록 저장', () => { m.remove(); g.state = 'end'; g.paused = false; storyEnd(s, stage, start, id, { cleared: g.cleared, score: g.score, done: false, quit: true, gold: s._gold !== undefined ? g.gold : undefined }, used); }, 'ghost'); s.append(m);
   };
   pb.onclick = () => pause(true);
   const vis = () => { if (document.hidden) pause(true); }; document.addEventListener('visibilitychange', vis);
@@ -303,24 +420,26 @@ async function credits(s) {
   }
   b.classList.add('bye'); setTimeout(() => b.remove(), 1500);
 }
-function ending(s, r, old) {
+function ending(s, r, old, vis) {
   const first = old < chR(CHAL[4]) && !admin;
   const m = el('div', 'result win ending', `<p class="e0">DRAGONFLY · FINAL SEASON</p><h2>은하의 종착점</h2>
     <div class="etitle"><small>${first ? '새로운 칭호를 얻었어요' : '나의 칭호'}</small><b>${FTITLE}</b></div>
-    <p class="e2"><i class="ftitle">${FTITLE}</i> ${esc(me.nick)} · 점수 ${fmt(r.score)}</p><div class="rbtns"></div>`);
+    <p class="e2"><i class="ftitle">${FTITLE}</i> ${esc(me.nick)} · 점수 ${fmt(r.score)}${vis ? `<br><small>황금용의 창고 +${fmt(r.score)}P</small>` : ''}</p><div class="rbtns"></div>`);
   for (const [t, f, c] of [['명예의 전당 보기', () => hof(0), 'big'], ['챌린저스 선택', chalSelect, 'ghost']]) { const b = el('button', 'btn ' + (c || ''), t); b.onclick = f; m.querySelector('.rbtns').append(b); }
   s.append(m); setTimeout(() => m.classList.add('on'), 30); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => SFX.tone(f, .9, 'sine', .05), i * 190));
 }
 async function storyEnd(s, stage, start, id, r, used) {
   if (s._ended) return; s._ended = true;
-  if (stage >= 8) { // 챌린저스: 기록만 남고 포인트는 없어요
+  if (stage === 7) return skyEnd(s, r);
+  if (stage >= 8) { // 챌린저스: 기록만 남고 포인트는 없어요. 대신 점수가 황금용의 창고에 쌓여요
+    const kept = stash(r.score), vis = admin || me.hid;
     const old = (me.chal || {})[stage] || 0, i = stage - 8;
     if (r.cleared > old) { await save({ ['chal/' + stage]: r.cleared }); await syncLead(true); }
-    if (r.done && stage === 12) { await credits(s); return ending(s, r, old); }
+    if (r.done && stage === 12) { await credits(s); await kept; return ending(s, r, old, vis); }
     resultPanel(s, { title: r.done ? '챌린저스 정복!' : r.quit ? '도전 종료' : '게임 종료', cls: r.done ? 'win' : 'lose',
       lines: [`<span class="rl">이번 기록</span> <b>${r.cleared >= 1 ? `${stage}-${r.cleared}` : '1라운드 실패'}</b> <small>점수 ${fmt(r.score)}</small>`,
         `<span class="rl">최고 기록</span> <b>${Math.max(old, r.cleared) ? `${stage}-${Math.max(old, r.cleared)}` : '-'}</b>${r.cleared > old ? ' <small class="gold">갱신!</small>' : ''}`,
-        `<small>챌린저스 모드는 포인트 보상이 없어요</small>`],
+        vis && await kept ? `<span class="rl">황금용의 창고</span> <b class="gold">+${fmt(r.score)}P</b>` : `<small>챌린저스 모드는 포인트 보상이 없어요</small>`],
       buttons: [['다시 도전', () => { chalSelect(); chalModal(i); }, 'big'], ['챌린저스 선택', chalSelect, 'ghost']] });
     return;
   }
@@ -569,6 +688,7 @@ async function adminPage() {
   nb.onclick = async e => { const a = e.target.dataset.a; if (!a) return;
     if (a === 'pv') return ta.value.trim() ? showNotice(ta.value) : toast('공지 내용을 먼저 적어 주세요.');
     try { await B.setNotice({ text: ta.value, on: on.checked, t: Date.now() }); toast(on.checked ? '공지를 저장했어요. 다음 접속부터 보여요.' : '공지를 저장했어요. 지금은 띄우지 않아요.'); } catch (err) { toast(err.message); } };
+  const gb = el('button', 'btn wide gold', '황금용의 창고 · 기프티콘 관리'); gb.onclick = () => giftAdmin(); body.append(gb); B.allClaims().then(c => { const n = Object.values(c).flatMap(m => Object.values(m)).filter(q => q.st !== 'sent').length; if (n) gb.textContent += ` (신청 ${n}건)`; }).catch(() => {});
   body.append(nb);
   const q = el('input', 'tinp'); q.placeholder = '닉네임·이름 검색';
   const list = el('div', 'ulist', '<p class="muted">불러오는 중…</p>');
@@ -587,6 +707,7 @@ function editUser(u, reload) {
   const num = (k, v, l, max) => `<label>${l}<input type="number" min="0" ${max ? `max="${max}"` : ''} data-k="${k}" value="${v}"></label>`;
   const inner = el('div', 'edit', `<button class="x" aria-label="닫기">×</button><h3>${esc(u.nick)} <small>${esc(u.name)}</small></h3><p class="muted">가입일 ${joined(u, true)}</p>
     <div class="fields">${num('points', u.points || 0, '포인트')}${STAGES.map((st, i) => num('p' + (i + 1), sty.p[i + 1] || 0, `${i + 1}스테이지 최고 라운드`, 20)).join('')}${CHAL.filter(c => c.ready).map(c => num('c' + c.s, (u.chal || {})[c.s] || 0, `${c.s}스테이지 최고 라운드 (챌린저스)`, chR(c))).join('')}${num('best', sty.best, '스토리 최고 점수')}${num('ic', (u.items && u.items.charge) || 0, '필살기 쿠키 개수')}${num('ir', (u.items && u.items.revive) || 0, '부활의 영약 개수')}${num('r', pv.r, '대전 점수')}${num('w', pv.w, '승')}${num('l', pv.l, '패')}</div>
+    <label class="ichk"><input type="checkbox" data-h ${u.hid ? '' : 'disabled'}>히든 스테이지 기회 다시 주기 <small>${u.hid ? `참여함 · ${fmt(u.hid.p)}P 획득` : '아직 참여하지 않았어요'}</small></label>
     <div class="dtools"><b>보유 드래곤</b><button class="btn sm" data-a="all">전체 지급</button><button class="btn sm ghost" data-a="none">전체 회수</button></div>
     <div class="dchk">${TIERS.map((t, ti) => `<div><h4 style="color:${t.c}">${t.n}</h4>${DRAGONS.filter(d => d.tier === ti).map(d => `<label><input type="checkbox" data-d="${d.id}" ${dr[d.id] ? 'checked' : ''}>${esc(d.name)}</label>`).join('')}</div>`).join('')}</div>
     <div class="rbtns"><button class="btn ghost" data-a="dels">스토리 랭킹 삭제</button><button class="btn ghost" data-a="delp">대전 랭킹 삭제</button><button class="btn big" data-a="save">저장</button></div>`);
@@ -607,7 +728,7 @@ function editUser(u, reload) {
       const c = cntR({ p: sp }, nc), g = topG({ p: sp }, nc), same = c === cntR(sty, u.chal) && g === topG(sty, u.chal), rk = !c ? null : same ? { c, g, t: (u.rk && u.rk.t) || 0, s: u.rk ? u.rk.s || 0 : sty.best } : { c, g, t: Date.now(), s: 0 }; // 기록을 바꾼 경우에만 달성 시각을 새로 기록
       const pt = v('r') === pv.r ? pv.t || 0 : Date.now();
       const patch = { points: v('points'), 'items/charge': v('ic'), 'items/revive': v('ir'), story: { p: sp, best: v('best') }, ...Object.fromEntries(Object.entries(nc).map(([k, r]) => ['chal/' + k, r])), rk, 'pvp/t': pt, 'pvp/r': v('r'), 'pvp/w': v('w'), 'pvp/l': v('l'), dragons };
-      if (!dragons[u.sel]) patch.sel = +Object.keys(dragons)[0];
+      if (!dragons[u.sel]) patch.sel = +Object.keys(dragons)[0]; if (inner.querySelector('[data-h]').checked) patch.hid = null;
       await B.save(patch, u.uid);
       await B.setLeader('story', rk && !isAdminNick(u.nick) ? leadEntry(u.nick, rk, v('best')) : null, u.uid);
       await B.setLeader('pvp', !isAdminNick(u.nick) && (v('w') + v('l') > 0 || v('r') !== 1000) ? { nick: u.nick, r: v('r'), w: v('w'), l: v('l'), t: pt } : null, u.uid);

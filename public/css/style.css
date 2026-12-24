@@ -307,3 +307,46 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .cskip{position:absolute;right:.9em;bottom:.9em;padding:.55em 1.1em;border:1px solid #fff6;border-radius:99px;background:#0007;color:#fffc;font:inherit;font-size:.85em}
 .credits.dark .cskip{opacity:0;pointer-events:none;transition:opacity .6s}
 @media (prefers-reduced-motion:reduce){.credits .cut{animation:none}}
+
+/* 히든 스테이지: 메인 화면의 별 */
+.stars{position:absolute;touch-action:none;cursor:default}
+.stars svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.stars .st path{fill:#fff6d0;filter:drop-shadow(0 0 5px #ffd86b);animation:twk 2.6s ease-in-out var(--d) infinite;transform-box:fill-box;transform-origin:center}
+.stars .sg{fill:#ffd86b;opacity:0;transition:.3s}
+.stars .on path{animation:none;transform:scale(1.35);fill:#fff}.stars .on .sg{opacity:.35}
+.stars.gift .sg{opacity:.3}
+.stars .sl,.stars .sl2{fill:none;stroke-linecap:round;stroke-linejoin:round}.stars .sl{stroke:#fff3c0;stroke-width:3.5}.stars .sl2{stroke:#ffd86b;stroke-width:12;opacity:.35}
+.stars.done .sl{stroke-width:6}.stars.done .sl2{stroke-width:26;opacity:.6}.stars.done path,.stars.done .sg{transition:.8s}.stars.done .st path{transform:scale(2)}
+@keyframes twk{0%,100%{transform:scale(.45);opacity:.45}50%{transform:scale(1);opacity:1}}
+.sflash{position:absolute;width:6em;height:6em;margin:-3em 0 0 -3em;border-radius:50%;background:radial-gradient(#fff,#fff3c0 40%,#ffd86b00 70%);pointer-events:none;z-index:15;animation:sfl 1.25s .15s ease-in both}
+@keyframes sfl{from{transform:scale(0);opacity:0}30%{opacity:.9}to{transform:scale(18);opacity:1}}
+.gate{width:100%;background:#2a1a38;border:4px solid #ffd86b;border-radius:1.2em;overflow:hidden;text-align:center;padding-bottom:1.1em;box-shadow:0 0 2em #ffb84a88;color:#fff3dc}
+.gate canvas{display:block;width:100%}.gate small{display:inline-block;margin-top:.7em;color:#ffd86b;font-size:.85em}.gate h3{margin:.1em 0 .3em;font-weight:400;font-size:1.75em;color:#ffe9a8}
+.gate p{margin:0 1.2em;font-size:.92em;line-height:1.6;word-break:keep-all}.gate p b{font-weight:400;color:#ffd86b}.gate .once{margin-top:.6em;color:#ffb3a0;font-size:.85em}
+.bigp{font-size:2em}
+
+/* 황금용의 창고 */
+.vault{flex-direction:column;justify-content:flex-start;align-items:stretch;background:#140a0c}
+.vault canvas{position:absolute;inset:0;width:100%;height:100%}
+.vault .chead{position:relative}.vault .chead h2{text-shadow:0 .08em 0 #3a1a08,0 0 .5em #000}
+.vbal{position:absolute;left:50%;top:39.5%;transform:translateX(-50%);white-space:nowrap;text-align:center;background:#2a1208d9;border:3px solid #ffd86b;border-radius:1em;padding:.3em 1.3em .4em;box-shadow:0 0 1.2em #ffb84a77}
+.vbal small{display:block;font-size:.75em;color:#ffdca0}.vbal b{font-weight:400;font-size:1.6em;color:#ffe27a}
+.vbody{position:absolute;left:0;right:0;top:49.5%;bottom:0;overflow-y:auto;padding:.7em .8em 1.4em;display:flex;flex-direction:column;gap:.6em;background:linear-gradient(#2a120800,#1c0c08e0 2.2em)}
+.vnote{margin:.6em 0 0;text-align:center;font-size:.76em;color:#ffe6bc;text-shadow:0 1px 3px #000;word-break:keep-all}.vempty{font-size:1em;line-height:1.7;margin-top:2em}
+.vcard2{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:.55em .7em;align-items:center;background:#3a1e10f0;border:2px solid #b98a3e;border-radius:1em;padding:.65em}
+.vcard2.full{border-color:#ffe27a;box-shadow:0 0 1em #ffc93a88}.vcard2.got{grid-template-columns:3.4em minmax(0,1fr) auto}.vcard2.sent{border-color:#6affc0}
+.vimg{aspect-ratio:1;border-radius:.7em;overflow:hidden;background:#fff6dc;display:grid;place-items:center}.vimg img{width:100%;height:100%;object-fit:contain}.vimg svg{width:72%}
+.vin{display:flex;flex-direction:column;gap:.3em}.vin b{font-weight:400;font-size:1.1em;color:#fff3dc;word-break:keep-all}.vin small{font-size:.76em;color:#ffdca0;word-break:keep-all;line-height:1.35}
+.vbar{position:relative;height:1.35em;border-radius:99px;background:#1a0b06;border:2px solid #7a4a1c;overflow:hidden}.vbar i{display:block;height:100%;background:linear-gradient(#ffe99a,#f0a82a);transition:width .5s}.vbar span{position:absolute;inset:0;display:grid;place-items:center;font-size:.78em;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.vbtn{grid-column:1/-1;display:flex;gap:.4em}.vbtn .btn{flex:1 1 0;padding:0 .3em}
+.vwait{font-size:.78em;color:#ffd86b;white-space:nowrap}
+.btn.gold{background:linear-gradient(#ffd77a,#e9a83a);color:#3b2206;border-color:#fff2c4;box-shadow:0 .2em 0 #8a5a17}
+.coupon{width:100%;max-height:100%;overflow-y:auto;background:#fff8e6;color:#3b2206;border:4px solid #c9a24f;border-radius:1.1em;padding:.9em;text-align:center}.coupon h3{margin:0 0 .5em;font-weight:400}.coupon img{max-width:100%;max-height:26em;border-radius:.5em}.coupon a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.gtabs{display:flex;gap:.4em}.gtabs button{flex:1;min-height:2.4em;border-radius:.7em;border:2px solid #7a5a2a;background:#2c1c0ecc;color:#ffe9b8;font-size:.92em}.gtabs .on{background:linear-gradient(#ffd77a,#e9a83a);color:#3b2206;border-color:#fff2c4}.gtabs i{font-style:normal;background:#e0344c;color:#fff;border-radius:99px;padding:0 .5em;font-size:.85em}
+.gpane{display:flex;flex-direction:column;gap:.6em}.gform label{display:flex;flex-direction:column;gap:.2em;font-size:.88em;color:#ffe9b8}.gform .nrow label{flex-direction:row;align-items:center;font-size:1em}.gform .tinp{flex:none}
+.gdrop{align-self:center;width:11em;aspect-ratio:1;border-radius:1em;border:2px dashed #ffd86b;background:#0004;color:#ffe9b8;overflow:hidden;padding:.6em}.gdrop img{width:100%;height:100%;object-fit:contain}.gdrop small{display:block;margin-top:.5em;font-size:.7em;color:#cfe1c4;line-height:1.4;word-break:keep-all}
+.gpane .room .vimg{width:3.6em;flex:none}.claim em{font-style:normal;color:#ffd86b;font-size:.9em}.claim .bad{color:#ff9a9a;display:block}.claim small{display:block}.claim .cbtn{flex:none;display:flex;flex-direction:column;gap:.3em}.claim.done{opacity:.75}
+.sendp{display:block;max-width:100%;max-height:20em;margin:0 auto .7em;border-radius:.6em}
+.htag{display:inline-block;margin-top:.8em;font-weight:400;font-size:1.05em;color:#3b2206;background:linear-gradient(#ffe99a,#f0a82a);border-radius:99px;padding:.2em 1.1em}.result .htag{margin:0;font-size:.95em}
+.htier{margin:0;text-align:center;color:#ffd86b;font-size:.92em}.gate .once b{color:#ffe27a}
+.late{opacity:0;transition:.4s}.late.on{opacity:1}
