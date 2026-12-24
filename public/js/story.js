@@ -460,7 +460,7 @@ export class Story extends Base {
   // 11스테이지는 3라운드뿐이라, 난이도는 다른 스테이지의 6·8·10라운드 정도로 계산해요
   get er() { return this.fi ? [6, 6, 6, 7, 7, 7, 8, 8, 9, 9, 10][this.round] : this.lu ? [6, 6, 8, 10][this.round] : this.round; }
   isB(r) { return this.fi ? r === 5 || r === 10 : this.lu ? r === 3 : r % 5 === 0; }
-  get F() { return this.fi ? [40, 40, 84, 114, 158, 195, 278, 360, 450, 555, 70][this.round] : this.ch ? chF(Math.max(1, this.er)) * (this.st.hm || 1) * (this.lu ? (this.round <= 1 ? .4 : 1) : this.si >= 8 && this.round <= 4 ? .8 : 1) : hpF(this.S, Math.max(1, this.round)); }
+  get F() { return this.fi ? [40, 40, 56, 76, 126, 156, 222, 288, 360, 444, 70][this.round] : this.ch ? chF(Math.max(1, this.er)) * (this.st.hm || 1) * (this.lu ? (this.round <= 1 ? .4 : 1) : this.si >= 8 && this.round <= 4 ? .8 : 1) : hpF(this.S, Math.max(1, this.round)); }
   // 발사 간격(프레임). 공속이 딱 떨어지지 않는 용(6.5 등)은 반올림하지 않고 남은 만큼 다음 발에 이어서 맞춰요
   get gap() { const v = this.gun.rate * Math.pow(.9, this.bf.spd); return Math.max(3, Number.isInteger(this.gun.rate) ? Math.round(v) : v); }
   get es() { return 2.5 + this.lv * .36 + this.er * (this.ch ? .09 : .05); }
