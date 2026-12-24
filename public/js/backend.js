@@ -82,7 +82,7 @@ function localBackend() {
     async setGift(id, g) { db.gifts = db.gifts || {}; id = id || 'G' + Date.now().toString(36); if (g) db.gifts[id] = g; else delete db.gifts[id]; persist(); },
     async claims(who = uid) { return ((db.claims || {})[who]) || {}; },
     async allClaims() { return db.claims || {}; },
-    async claim(gid, c, used) { applyPatch(db, { [`claims/${uid}/${gid}`]: c, [`vault/${uid}/used`]: used, [`vault/${uid}/fill/${gid}`]: null }); persist(); },
+    async claim(gid, c, used) { if (Object.keys((db.claims || {})[uid] || {}).length) throw new Error('기프티콘은 한 계정당 한 번만 신청할 수 있어요.'); applyPatch(db, { [`claims/${uid}/${gid}`]: c, [`vault/${uid}/used`]: used, [`vault/${uid}/fill/${gid}`]: null }); persist(); },
     async setClaim(who, gid, c) { applyPatch(db, { [`claims/${who}/${gid}`]: c }); persist(); },
     async coupon(gid, who = uid) { return (((db.coupons || {})[who]) || {})[gid] || null; },
     async sendCoupon(who, gid, img) { applyPatch(db, { [`coupons/${who}/${gid}`]: img, [`claims/${who}/${gid}/st`]: 'sent', [`claims/${who}/${gid}/s`]: Date.now() }); persist(); },

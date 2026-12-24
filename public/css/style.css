@@ -350,3 +350,5 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd86b;outline-offse
 .htag{display:inline-block;margin-top:.8em;font-weight:400;font-size:1.05em;color:#3b2206;background:linear-gradient(#ffe99a,#f0a82a);border-radius:99px;padding:.2em 1.1em}.result .htag{margin:0;font-size:.95em}
 .htier{margin:0;text-align:center;color:#ffd86b;font-size:.92em}.gate .once b{color:#ffe27a}
 .late{opacity:0;transition:.4s}.late.on{opacity:1}
+.vonce{margin:0;color:#ffd86b}.vonce b{font-weight:400;color:#fff3c0}.warn1{display:block;margin-top:.5em;color:#ffb3a0;line-height:1.45;word-break:keep-all}
+.vbtn .vback{flex:0 0 4.6em}
